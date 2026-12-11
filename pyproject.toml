@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE", "LICENSE-TLS-CLIENT"]
-authors = [{ name = "Ceo" }]
+authors = [{ name = "randomtempusername123", email = "randomtempusername123@users.noreply.github.com" }]
 keywords = ["tls", "ja3", "ja4", "fingerprint", "http2", "requests", "tls-client"]
 classifiers = [
     "Development Status :: 4 - Beta",
