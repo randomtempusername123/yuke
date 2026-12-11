@@ -25,27 +25,27 @@ func Pairs(List []*StoredCookie) string {
 
 func TestJarIdentity(T *testing.T) {
 	J := NewCookieJar()
-	Www := MustUrl("https://www.etsy.com/listing/1")
-	J.SetFromResponse(MustUrl("https://etsy.com/"), []string{"uaid=hostonly; Path=/"})
-	J.SetFromResponse(Www, []string{"uaid=a; Domain=etsy.com; Path=/", "uaid=b; Domain=.etsy.com; Path=/"})
+	Www := MustUrl("https://www.example.com/listing/1")
+	J.SetFromResponse(MustUrl("https://example.com/"), []string{"uaid=hostonly; Path=/"})
+	J.SetFromResponse(Www, []string{"uaid=a; Domain=example.com; Path=/", "uaid=b; Domain=.example.com; Path=/"})
 	if N := len(J.All()); N != 1 {
 		T.Fatalf("want 1 stored cookie, got %d", N)
 	}
 	if Got := Pairs(J.For(Www)); Got != "uaid=b" {
 		T.Fatalf("got %q", Got)
 	}
-	if Got := Pairs(J.For(MustUrl("https://example.com/"))); Got != "" {
+	if Got := Pairs(J.For(MustUrl("https://example.org/"))); Got != "" {
 		T.Fatalf("leaked: %q", Got)
 	}
 }
 
 func TestJarHostOnlyBeatsDomain(T *testing.T) {
 	J := NewCookieJar()
-	J.SetFromResponse(MustUrl("https://www.etsy.com/"), []string{"s=www; Path=/", "s=parent; Domain=.etsy.com; Path=/"})
-	if Got := Pairs(J.For(MustUrl("https://www.etsy.com/"))); Got != "s=www" {
+	J.SetFromResponse(MustUrl("https://www.example.com/"), []string{"s=www; Path=/", "s=parent; Domain=.example.com; Path=/"})
+	if Got := Pairs(J.For(MustUrl("https://www.example.com/"))); Got != "s=www" {
 		T.Fatalf("www: %q", Got)
 	}
-	if Got := Pairs(J.For(MustUrl("https://api.etsy.com/"))); Got != "s=parent" {
+	if Got := Pairs(J.For(MustUrl("https://api.example.com/"))); Got != "s=parent" {
 		T.Fatalf("api: %q", Got)
 	}
 }
@@ -79,12 +79,12 @@ func TestJarDomainless(T *testing.T) {
 	if Got := Pairs(J.For(MustUrl("https://any.host/"))); Got != "datadome=first" {
 		T.Fatalf("domainless not sent: %q", Got)
 	}
-	J.SetFromResponse(MustUrl("https://www.etsy.com/"), []string{"datadome=server; Domain=.etsy.com; Path=/"})
+	J.SetFromResponse(MustUrl("https://www.example.com/"), []string{"datadome=server; Domain=.example.com; Path=/"})
 	if N := len(J.All()); N != 1 {
 		T.Fatalf("Set-Cookie must replace the domainless cookie, have %d", N)
 	}
 	J.SetByName("datadome", "updated")
-	if Got := Pairs(J.For(MustUrl("https://etsy.com/"))); Got != "datadome=updated" {
+	if Got := Pairs(J.For(MustUrl("https://example.com/"))); Got != "datadome=updated" {
 		T.Fatalf("got %q", Got)
 	}
 	if Got := Pairs(J.For(MustUrl("https://other.com/"))); Got != "" {
@@ -94,9 +94,9 @@ func TestJarDomainless(T *testing.T) {
 
 func TestJarDeleteTree(T *testing.T) {
 	J := NewCookieJar()
-	J.SetFromResponse(MustUrl("https://www.etsy.com/"), []string{"a=1", "b=2; Domain=.etsy.com"})
-	J.SetFromResponse(MustUrl("https://example.com/"), []string{"c=3"})
-	if N := J.DeleteTree("etsy.com"); N != 2 {
+	J.SetFromResponse(MustUrl("https://www.example.com/"), []string{"a=1", "b=2; Domain=.example.com"})
+	J.SetFromResponse(MustUrl("https://example.org/"), []string{"c=3"})
+	if N := J.DeleteTree("example.com"); N != 2 {
 		T.Fatalf("deleted %d", N)
 	}
 	if N := len(J.All()); N != 1 {

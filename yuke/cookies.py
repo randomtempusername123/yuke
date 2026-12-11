@@ -1,6 +1,6 @@
 """The session cookie jar.
 
-One cookie per ``(name, domain, path)``: ``etsy.com`` and ``.etsy.com`` are the
+One cookie per ``(name, domain, path)``: ``example.com`` and ``.example.com`` are the
 same domain. A request carries one cookie per name, the most specific one.
 Cookies are imported and exported in the browser-export JSON format
 (EditThisCookie, Cookie-Editor).

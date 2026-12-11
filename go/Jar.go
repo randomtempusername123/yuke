@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Cookie identity is (name, domain, path); "etsy.com" and ".etsy.com" are the
+// Cookie identity is (name, domain, path); "example.com" and ".example.com" are the
 // same domain. A cookie with an empty domain is "domainless": it is sent to
 // every host until a Set-Cookie with the same name replaces it.
 

@@ -200,19 +200,19 @@ def TestSessionDefaultsAndReconfigure():
 
 @RequiresNative
 def TestCookieJarApi(tmp_path):
-    with yuke.Session(cookies=[{"domain": ".etsy.com", "name": "datadome", "value": "a", "path": "/"}]) as S:
+    with yuke.Session(cookies=[{"domain": ".example.com", "name": "datadome", "value": "a", "path": "/"}]) as S:
         S.cookies.update({"datadome": "b"})
         assert len(S.cookies) == 1 and S.cookies["datadome"] == "b"
-        S.cookies.set("x", "1", domain=".etsy.com", path="/", secure=True, http_only=True, same_site="Lax")
-        S.cookies.load("a=1; b=2", domain=".example.com")
-        assert S.cookies.to_dict(domain="api.etsy.com") == {"datadome": "b", "x": "1"}
-        assert S.cookies.to_dict(domain="example.com") == {"a": "1", "b": "2"}
+        S.cookies.set("x", "1", domain=".example.com", path="/", secure=True, http_only=True, same_site="Lax")
+        S.cookies.load("a=1; b=2", domain=".example.org")
+        assert S.cookies.to_dict(domain="api.example.com") == {"datadome": "b", "x": "1"}
+        assert S.cookies.to_dict(domain="example.org") == {"a": "1", "b": "2"}
         Cookie = S.cookies.get_cookie("x")
-        assert Cookie.domain == ".etsy.com" and Cookie.secure and Cookie.has_nonstandard_attr("HttpOnly")
+        assert Cookie.domain == ".example.com" and Cookie.secure and Cookie.has_nonstandard_attr("HttpOnly")
         Exported = S.cookies.export(tmp_path / "account.json")
         assert {C["name"] for C in Exported} == {"datadome", "x", "a", "b"}
-        assert S.cookies.remove("x", domain=".etsy.com") == 1
-        assert S.cookies.clear_domain("etsy.com") == 1
+        assert S.cookies.remove("x", domain=".example.com") == 1
+        assert S.cookies.clear_domain("example.com") == 1
         S.cookies.update({"free": "1"})
         assert S.cookies.get("free") == "1" and S.cookies.to_dict(domain="anything.org")["free"] == "1"
     with yuke.Session(cookies=tmp_path / "account.json") as Again:

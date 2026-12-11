@@ -17,7 +17,7 @@ pip install yuke
 import yuke
 
 s = yuke.Session(yuke.Profile.Chrome, timeout=20)
-s.headers.update({"referer": "https://etsy.com"})
+s.headers.update({"referer": "https://example.com"})
 
 r = s.get("https://tls.peet.ws/api/all")
 print(r.status_code, r.http_version, r.json()["tls"]["ja4"])
@@ -236,7 +236,7 @@ Header order is part of the fingerprint. Three rules decide it:
 s.headers.update({"accept-language": "de-DE", "user-agent": "MyAgent/1.0"})
 # ..., accept-language, accept, ..., user-agent, priority   ← swapped, as you passed them
 
-s.get(url, headers={"referer": "https://etsy.com/"})     # this request only
+s.get(url, headers={"referer": "https://example.com/"})     # this request only
 s.get(url, headers={"sec-fetch-user": None})             # drop a header
 s.get(url, header_order=["user-agent", "accept"])        # explicit order
 ```
@@ -316,7 +316,7 @@ yuke.Session(
 
 ## Cookies
 
-`s.cookies` is a real browser jar: one cookie per **(name, domain, path)** — `etsy.com` and `.etsy.com` are
+`s.cookies` is a real browser jar: one cookie per **(name, domain, path)** — `example.com` and `.example.com` are
 the same — one cookie per name on the wire (the most specific), never sent to other hosts, and a server's
 `Max-Age=0` really deletes it.
 
@@ -325,17 +325,17 @@ s = yuke.Session(cookies=json.load(open("account.json")))   # browser export (Ed
 
 s.cookies.load("a=1; b=2", domain=".example.com")           # Cookie header string, JSON, file, dict
 s.cookies.update({"datadome": value})                       # no domain: overwrites the existing one
-s.cookies.set("x", "1", domain=".etsy.com", secure=True, http_only=True, same_site="Lax")
+s.cookies.set("x", "1", domain=".example.com", secure=True, http_only=True, same_site="Lax")
 s.cookies["sid"] = "abc"
 
 s.cookies.get("datadome")                 # most specific value
-s.cookies.to_dict(domain="etsy.com")      # {name: value} that apply to etsy.com
-s.cookies.to_dict(url="https://www.etsy.com/cart")   # exactly what that request sends
+s.cookies.to_dict(domain="example.com")      # {name: value} that apply to example.com
+s.cookies.to_dict(url="https://www.example.com/cart")   # exactly what that request sends
 s.cookies.get_cookie("datadome")          # http.cookiejar.Cookie
 s.cookies.export("account.json")          # save in browser-export format
 
-s.cookies.remove("datadome", domain=".etsy.com")
-s.cookies.clear_domain("etsy.com")        # domain and subdomains
+s.cookies.remove("datadome", domain=".example.com")
+s.cookies.clear_domain("example.com")        # domain and subdomains
 s.cookies.clear()
 ```
 
