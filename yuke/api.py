@@ -51,8 +51,8 @@ def request(
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-        Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+        Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         proxies: requests-style ``{'https': ...}``.
@@ -118,8 +118,8 @@ def get(
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-        Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+        Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         proxies: requests-style ``{'https': ...}``.
@@ -180,8 +180,8 @@ def head(
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-        Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+        Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         proxies: requests-style ``{'https': ...}``.
@@ -242,8 +242,8 @@ def options(
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-        Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+        Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         proxies: requests-style ``{'https': ...}``.
@@ -304,8 +304,8 @@ def delete(
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-        Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+        Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         proxies: requests-style ``{'https': ...}``.
@@ -372,8 +372,8 @@ def post(
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-        Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+        Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         proxies: requests-style ``{'https': ...}``.
@@ -443,8 +443,8 @@ def put(
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-        Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+        Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         proxies: requests-style ``{'https': ...}``.
@@ -514,8 +514,8 @@ def patch(
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-        Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+        Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         proxies: requests-style ``{'https': ...}``.

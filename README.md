@@ -61,7 +61,7 @@ with yuke.Session(
 | Option | Default | What it does |
 |---|---|---|
 | `Profile` | `"Chrome"` | Browser profile by name: `"Chrome"`, `"Firefox148"`, `"SafariIos26_0"`, … |
-| `client_identifier` | `Profile.Default` | The same as a tls-client name (`"chrome_154"`) or `yuke.Profile.Chrome`; use one of the two |
+| `client_identifier` | — | Alternative to `Profile`: a tls-client name such as `"chrome_154"` |
 | `headers` | — | Headers for every request, merged into the profile headers **in your order** |
 | `header_order` | — | Explicit header order; other headers follow |
 | `use_profile_headers` | `True` | Start with the profile's real browser headers |
@@ -175,9 +175,9 @@ yuke.Session()                          # the default: newest Chrome
 s.Profile = "Firefox"                   # switch later; cookies stay, profile headers follow
 ```
 
-`Profile=` takes any name from the table below (your IDE completes it inside the quotes). The same names
-exist as constants — `yuke.Profile.Chrome`, `yuke.Profile.Firefox148` — and tls-client's own names work
-everywhere too: `Profile="chrome_154"`, `client_identifier="chrome_154"`.
+`Profile=` takes any name from the table below; your IDE completes it inside the quotes. tls-client's own
+names work too (`Profile="chrome_154"`), and every name also exists as a constant if you prefer
+(`yuke.Profile.Chrome == "chrome_154"`).
 
 | Always the newest | Fixed versions |
 |---|---|
@@ -200,7 +200,8 @@ yuke.profile_pseudo_header_order("firefox_148") # [':method', ':path', ':authori
 A typo never silently falls back to another browser:
 
 ```text
-SessionConfigurationError: unknown client_identifier 'chrome154'; did you mean: 'chrome_154', 'chrome_152', 'chrome_150'?; ...
+SessionConfigurationError: unknown client_identifier 'Chrom154'; did you mean: 'chrome_154', 'chrome_152', 'chrome_150'?;
+  newest built-in profiles: Profile="Chrome" ('chrome_154', default), ...
 ```
 
 <details>

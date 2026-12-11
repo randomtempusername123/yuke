@@ -153,7 +153,7 @@ def TestProfilesTyping():
     ({"disable_ipv4": True, "disable_ipv6": True}, "both"),
     ({"certificate_pinning": {"a.com": ["x"]}, "verify": False}, "verify"),
     ({"http_version": "4"}, "http_version"),
-    ({"client_identifier": "chrome154"}, "did you mean: 'chrome_154'.*Profile.Chrome"),
+    ({"client_identifier": "chrome154"}, "did you mean: 'chrome_154'.*Profile=\"Chrome\""),
     ({"client_identifier": "chrome_154", "pseudo_header_order": "m,p,a,s"}, "m,a,s,p"),
 ])
 def TestInvalidOptions(Kwargs, Message):

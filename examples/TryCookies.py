@@ -11,7 +11,7 @@ KeyOrder = ["domain", "expirationDate", "hostOnly", "httpOnly", "name", "path", 
 print("yuke", yuke.__version__, "| native", yuke.native_version())
 
 print("\n=== 1. Fake cookies -> httpbin.org (what is actually sent)")
-with yuke.Session(yuke.Profile.Chrome) as S:
+with yuke.Session(Profile="Chrome") as S:
     S.cookies.load([
         {"domain": ".httpbin.org", "name": "a", "value": "1", "path": "/"},
         {"domain": "httpbin.org", "name": "a", "value": "2", "path": "/", "hostOnly": True},
@@ -29,7 +29,7 @@ if not CookieFile.exists():
 
 print(f"\n=== 2. Your cookies from {CookieFile} -> www.etsy.com")
 Original = json.loads(CookieFile.read_text(encoding="utf-8"))
-with yuke.Session(yuke.Profile.Chrome, cookies=CookieFile) as S:
+with yuke.Session(Profile="Chrome", cookies=CookieFile) as S:
     Sent = S.cookies.to_dict(url="https://www.etsy.com/")
     print(f"loaded {len(S.cookies)} of {len(Original)} | would send {len(Sent)} cookies to www.etsy.com:", sorted(Sent))
     R = S.get("https://www.etsy.com/")

@@ -96,8 +96,8 @@ class AsyncSession:
     ) -> None:
         """
         Args:
-            client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-            Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+            client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+            Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
             ja3_string: Custom client from a JA3 string instead of a profile.
             fill_custom_with_chrome_defaults: Fill unset custom TLS fields with Chrome 154 values and restore GREASE.
             supported_signature_algorithms: Custom client: signature algorithms.

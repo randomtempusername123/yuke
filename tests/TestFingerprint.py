@@ -79,7 +79,7 @@ def TestRandomExtensionOrderKeepsJa4(Peet):
 
 
 def TestBareChromeJa3MatchesProfile(Peet):
-    with yuke.Session(yuke.Profile.Chrome) as S:
+    with yuke.Session(Profile="Chrome") as S:
         Reference = S.get(Peet).json()["tls"]
     with yuke.Session(ja3_string=StripGrease(Reference["ja3"])) as S:
         Custom = S.get(Peet).json()["tls"]
@@ -89,6 +89,6 @@ def TestBareChromeJa3MatchesProfile(Peet):
 
 @pytest.mark.skipif(not os.environ.get("YUKE_HTTP3_TESTS"), reason="set YUKE_HTTP3_TESTS=1 (needs UDP)")
 def TestHttp3Racing():
-    with yuke.Session(yuke.Profile.Chrome144, http_version=3) as S:
+    with yuke.Session(Profile="Chrome144", http_version=3) as S:
         S.get("https://cloudflare-quic.com/")
         assert S.get("https://cloudflare-quic.com/").http_version == "3"

@@ -82,12 +82,12 @@ class FlagOption:
 class Session:
     """A persistent client: fingerprint, connection pools and cookie jar.
 
-    >>> with Session(Profile.Chrome) as s:
+    >>> with Session(Profile="Chrome") as s:
     ...     r = s.get("https://tls.peet.ws/api/all")
     ...     r.http_version, r.json()["tls"]["ja4"]
 
     Transport options can be changed between requests by assignment
-    (``s.http_version = 3``, ``s.client_identifier = "firefox_148"``) or with
+    (``s.http_version = 3``, ``s.Profile = "Firefox"``) or with
     :meth:`configure`; the next request uses a client with the new settings
     and cookies are kept. One Go client is cached per transport configuration,
     at most :attr:`MAX_TRANSPORTS`, least recently used first out.
@@ -166,8 +166,8 @@ class Session:
     ) -> None:
         """
         Args:
-            client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
-            Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
+            client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
+            Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
             ja3_string: Custom client from a JA3 string instead of a profile.
             fill_custom_with_chrome_defaults: Fill unset custom TLS fields with Chrome 154 values and restore GREASE.
             supported_signature_algorithms: Custom client: signature algorithms.

@@ -17,7 +17,7 @@ def SetCookieUrl(Httpbin, Header):
 
 
 def TestGetUsesProfileHeaders(Httpbin):
-    with yuke.Session(yuke.Profile.Chrome) as S:
+    with yuke.Session(Profile="Chrome") as S:
         R = S.get(f"{Httpbin}/get", params={"q": "hello world"})
     Data = R.json()
     assert R.ok and Data["args"] == {"q": "hello world"}
@@ -113,7 +113,7 @@ def TestReconfigureKeepsCookies(Httpbin):
         S.get(f"{Httpbin}/cookies/set?keep=1")
         S.http_version = "1.1"
         S.timeout = 20
-        S.client_identifier = yuke.Profile.Firefox
+        S.Profile = "Firefox"
         R = S.get(f"{Httpbin}/cookies")
         assert R.json()["cookies"] == {"keep": "1"} and R.http_version == "1.1"
         assert "Firefox/148" in S.get(f"{Httpbin}/user-agent").json()["user-agent"]
@@ -128,7 +128,7 @@ def TestPerRequestHttpVersion(Httpbin):
 
 def TestAsyncSessionConcurrency(Httpbin):
     async def Main():
-        async with yuke.AsyncSession(yuke.Profile.Chrome, verify=True) as S:
+        async with yuke.AsyncSession(Profile="Chrome", verify=True) as S:
             assert S.verify is True and S.follow_redirects is True
             R = await S.get(f"{Httpbin}/redirect/1")
             assert R.status_code == 200 and R.history
