@@ -495,8 +495,9 @@ fingerprinting) for running the suite without the full build. `YUKE_HTTPBIN` poi
 `YUKE_LIBRARY` overrides which native library is loaded. On Windows, `tools\Setup.bat` does all of the above.
 
 **Releasing.** Bump `version` in `pyproject.toml` and `__version__` in `yuke/__init__.py`, update
-`CHANGELOG.md`, push, then create a GitHub release with tag `vX.Y.Z`. The workflow builds wheels for all
-platforms, publishes them to PyPI via Trusted Publishing and attaches them to the release.
+`CHANGELOG.md` and push to `main`. When no tag `vX.Y.Z` exists yet for that version, the workflow builds
+wheels for all platforms, publishes them to PyPI via Trusted Publishing and creates the tag and the GitHub
+release with the wheels attached.
 
 </details>
 
