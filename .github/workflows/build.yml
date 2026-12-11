@@ -1,0 +1,114 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  wheels:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest,   target: windows-amd64, plat: win_amd64 }
+          - { os: macos-14,         target: darwin-arm64,  plat: macosx_11_0_arm64 }
+          - { os: macos-15-intel,   target: darwin-amd64,  plat: macosx_11_0_x86_64 }
+          - { os: ubuntu-latest,    target: linux-amd64,   plat: manylinux_2_28_x86_64,  image: quay.io/pypa/manylinux_2_28_x86_64,  goarch: amd64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64,   plat: manylinux_2_28_aarch64, image: quay.io/pypa/manylinux_2_28_aarch64, goarch: arm64 }
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.image }}
+    env:
+      YUKE_PLAT_NAME: ${{ matrix.plat }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      GOTOOLCHAIN: auto
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Go and Python (Linux container)
+        if: matrix.image
+        run: |
+          GoVersion=$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -n1)
+          curl -fsSL "https://go.dev/dl/${GoVersion}.linux-${{ matrix.goarch }}.tar.gz" | tar -C /usr/local -xz
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          echo "/opt/python/cp312-cp312/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/setup-go@v5
+        if: ${{ !matrix.image }}
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - uses: actions/setup-python@v5
+        if: ${{ !matrix.image }}
+        with:
+          python-version: "3.12"
+
+      - name: Check tag matches version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          Version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          test "v$Version" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != pyproject version $Version"; exit 1; }
+
+      - name: Native library
+        run: python build.py lib --target ${{ matrix.target }}
+
+      - name: Go tests
+        working-directory: go
+        run: go test ./...
+
+      - name: Python tests
+        shell: bash
+        run: |
+          python -m pip install -q -e ".[test]"
+          python -m pytest -q tests/TestUnit.py
+
+      - name: Network tests
+        continue-on-error: true
+        shell: bash
+        run: python -m pytest -q -rs tests/TestHttpbin.py tests/TestFingerprint.py
+
+      - name: Wheel
+        shell: bash
+        run: |
+          rm -rf dist build
+          python build.py wheel
+
+      - name: Check manylinux tag
+        if: matrix.image
+        run: auditwheel show dist/*.whl
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.target }}
+          path: dist/*.whl
+
+  publish:
+    needs: wheels
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/yuke/
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+
+      - run: ls -l dist
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/*.whl --repo "${GITHUB_REPOSITORY}" --title "${GITHUB_REF_NAME}" --generate-notes

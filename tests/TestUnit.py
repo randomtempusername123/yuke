@@ -1,0 +1,219 @@
+"""Offline tests: encoding, headers, profiles, validation."""
+
+import inspect
+import typing
+from datetime import timedelta
+
+import pytest
+
+import yuke
+from conftest import RequiresNative
+from yuke.Body import EncodeBody, PrepareUrl
+from yuke.Config import NormalizePseudo, TimeoutMs
+from yuke.exceptions import ErrorFromNative
+from yuke.models import Headers, MergeOrdered, Response
+
+
+def MakeResponse(Status=200, HeaderList=(), Content=b"", Protocol="HTTP/2.0"):
+    return Response(status_code=Status, headers_list=list(HeaderList), content=Content, url="https://x/",
+                    used_protocol=Protocol, method="GET", elapsed=timedelta(0))
+
+
+def TestMergeKeepsSlotsInCallerOrder():
+    Base = [("user-agent", "a"), ("accept", "b"), ("accept-language", "c"), ("priority", "d")]
+    Merged = MergeOrdered(Base, [("accept-language", "x"), ("user-agent", "y"), ("x-new", "z")])
+    assert Merged == [("accept-language", "x"), ("accept", "b"), ("user-agent", "y"), ("priority", "d"), ("x-new", "z")]
+    assert MergeOrdered(Base, [("accept", None)]) == [Base[0], Base[2], Base[3]]
+
+
+def TestHeadersUpdateFollowsCallerOrder():
+    H = Headers([("User-Agent", "a"), ("Accept", "b"), ("Accept-Language", "c")])
+    H.update({"accept-language": "de", "user-agent": "ua"})
+    assert list(H.items()) == [("accept-language", "de"), ("Accept", "b"), ("user-agent", "ua")]
+    H["accept"] = "*/*"
+    assert list(H) == ["accept-language", "accept", "user-agent"]
+    Copy = H.merged({"x": "1"})
+    assert "x" in Copy and "x" not in H
+
+
+def TestPrepareUrl():
+    assert PrepareUrl("http://a/b", {"q": "1 2", "l": [1, 2]}) == "http://a/b?q=1+2&l=1&l=2"
+    assert PrepareUrl("http://a/b?x=1", [("y", 2)]) == "http://a/b?x=1&y=2"
+
+
+def TestEncodeBody():
+    assert EncodeBody(Json={"a": "é"}) == ('{"a":"é"}'.encode(), "application/json")
+    assert EncodeBody(Data={"a": "1", "b": None}) == (b"a=1", "application/x-www-form-urlencoded")
+    assert EncodeBody(Data=b"raw") == (b"raw", None)
+
+
+def TestMultipartIsChromeExact():
+    Body, ContentType = yuke.encode_multipart(
+        [("key", "uploads/42"), ("policy", "p")],
+        {"file": ("blob", b"%PDF", "application/pdf")},
+        boundary="----WebKitFormBoundaryABCDEFGHIJKLMNOP",
+    )
+    assert ContentType == "multipart/form-data; boundary=----WebKitFormBoundaryABCDEFGHIJKLMNOP"
+    assert Body == (
+        b"------WebKitFormBoundaryABCDEFGHIJKLMNOP\r\n"
+        b'Content-Disposition: form-data; name="key"\r\n\r\nuploads/42\r\n'
+        b"------WebKitFormBoundaryABCDEFGHIJKLMNOP\r\n"
+        b'Content-Disposition: form-data; name="policy"\r\n\r\np\r\n'
+        b"------WebKitFormBoundaryABCDEFGHIJKLMNOP\r\n"
+        b'Content-Disposition: form-data; name="file"; filename="blob"\r\nContent-Type: application/pdf\r\n\r\n%PDF\r\n'
+        b"------WebKitFormBoundaryABCDEFGHIJKLMNOP--\r\n"
+    )
+    Boundary = yuke.chrome_boundary()
+    assert Boundary.startswith("----WebKitFormBoundary") and len(Boundary) == 38 and Boundary[22:].isalnum()
+
+
+def TestTimeoutAndPseudo():
+    assert TimeoutMs(None) == 0 and TimeoutMs(1.5) == 1500 and TimeoutMs((2, 3)) == 5000
+    assert NormalizePseudo("m,a,s,p") == [":method", ":authority", ":scheme", ":path"]
+    with pytest.raises(yuke.SessionConfigurationError):
+        NormalizePseudo("m,a,s")
+
+
+@pytest.mark.parametrize("Value, Expected", [
+    (None, "auto"), ("auto", "auto"), (1, "1.1"), ("h1", "1.1"), ("1.1", "1.1"),
+    (2, "2"), ("h2", "2"), (3, "3"), ("h3", "3"), ("quic", "3"),
+])
+def TestHttpVersionAliases(Value, Expected):
+    assert yuke.normalize_http_version(Value) == Expected
+
+
+def TestResponse():
+    R = MakeResponse(200, [("Content-Type", "application/json"), ("Set-Cookie", "a=1"), ("Set-Cookie", "b=2")], b'{"ok":1}')
+    assert R.json() == {"ok": 1} and R.cookies == {"a": "1", "b": "2"}
+    assert R.http_version == "2" and R.used_protocol == "HTTP/2.0"
+    assert MakeResponse(Protocol="HTTP/1.1").http_version == "1.1"
+    with pytest.raises(yuke.HTTPError):
+        MakeResponse(503).raise_for_status()
+
+
+def TestErrorMapping():
+    assert isinstance(ErrorFromNative("timeout", "x"), TimeoutError)
+    assert isinstance(ErrorFromNative("config", "x"), yuke.SessionConfigurationError)
+
+
+def TestDefaultHeadersPerProfile():
+    Chrome = dict(yuke.default_headers("chrome_154"))
+    assert Chrome["user-agent"].endswith("Chrome/154.0.0.0 Safari/537.36")
+    assert '"Google Chrome";v="154"' in Chrome["sec-ch-ua"] and Chrome["priority"] == "u=0, i"
+    assert dict(yuke.default_headers("chrome_120"))["sec-ch-ua"] == '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"'
+    assert dict(yuke.default_headers("chrome_131"))["sec-ch-ua"] == '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"'
+    Firefox = yuke.default_headers("firefox_148")
+    assert Firefox[0][0] == "user-agent" and Firefox[-1] == ("te", "trailers")
+    assert "iPhone" in dict(yuke.default_headers("safari_ios_26_0"))["user-agent"]
+    for Name in yuke.ALL_IDENTIFIERS:
+        assert dict(yuke.default_headers(Name)).get("user-agent"), Name
+
+
+def TestNoRuntimeDependencies():
+    Toml = pytest.importorskip("tomllib")
+    from pathlib import Path
+
+    Data = Toml.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
+    assert not Data["project"].get("dependencies")
+
+
+@pytest.mark.parametrize("Cls", [yuke.Session, yuke.AsyncSession])
+def TestExplicitParameters(Cls):
+    for Name in ("get", "post", "put", "patch", "delete", "head", "options", "request"):
+        Params = inspect.signature(getattr(Cls, Name)).parameters
+        assert not any(P.kind is P.VAR_KEYWORD for P in Params.values())
+        assert {"params", "headers", "cookies", "timeout", "proxy", "header_order", "host_override", "http_version"} <= set(Params)
+    Init = inspect.signature(Cls.__init__).parameters
+    assert {"client_identifier", "random_tls_extension_order", "force_http1", "disable_http3",
+            "with_protocol_racing", "local_address", "ja3_string", "priority_frames"} <= set(Init)
+    assert Init["random_tls_extension_order"].default is True
+
+
+def TestProfilesTyping():
+    Names = typing.get_args(yuke.ClientIdentifiers)
+    assert len(Names) == len(yuke.ALL_IDENTIFIERS) >= 86
+    assert yuke.Profile.Chrome154 == "chrome_154" == yuke.Profile.Chrome == yuke.Profile.Default
+    assert yuke.Profile.Firefox == "firefox_148" and yuke.Profile.SafariIos == "safari_ios_26_0"
+    assert yuke.Profile.Safari15_6_1 == "safari_15_6_1" and yuke.Profile.OkHttp4Android13 == "okhttp4_android_13"
+    Constants = [Value for Key, Value in vars(yuke.Profile).items() if Key[:1].isupper()]
+    assert set(Constants) == set(Names)
+    assert yuke.find("chrome_15") == ["chrome_150", "chrome_150_PSK", "chrome_152", "chrome_152_PSK", "chrome_154", "chrome_154_PSK"]
+    assert all("safari_ios" in N for N in yuke.find("safari_ios"))
+
+
+@RequiresNative
+@pytest.mark.parametrize("Kwargs, Message", [
+    ({"client_identifier": "chrome_154", "ja3_string": "771,4865,0,29,0"}, "mutually exclusive"),
+    ({"alpn_protocols": ["h2"]}, "custom client"),
+    ({"ja3_string": "771,4865,0"}, "5 comma"),
+    ({"http_version": "3", "proxy": "http://p:1"}, "socks5"),
+    ({"with_protocol_racing": True, "proxy": "http://p:1"}, "socks5"),
+    ({"force_http1": True, "with_protocol_racing": True}, "contradict"),
+    ({"http_version": "2", "force_http1": True}, "not both"),
+    ({"disable_ipv4": True, "disable_ipv6": True}, "both"),
+    ({"certificate_pinning": {"a.com": ["x"]}, "verify": False}, "verify"),
+    ({"http_version": "4"}, "http_version"),
+    ({"client_identifier": "chrome154"}, "did you mean: 'chrome_154'.*Profile.Chrome"),
+    ({"client_identifier": "chrome_154", "pseudo_header_order": "m,p,a,s"}, "m,a,s,p"),
+])
+def TestInvalidOptions(Kwargs, Message):
+    with pytest.raises(yuke.SessionConfigurationError, match=Message):
+        yuke.Session(**Kwargs)
+
+
+@RequiresNative
+def TestSessionDefaultsAndReconfigure():
+    with yuke.Session() as S:
+        assert S.client_identifier == yuke.Profile.Default and S.random_tls_extension_order
+        assert S.pseudo_header_order == [":method", ":authority", ":scheme", ":path"]
+        assert list(S.headers)[0] == "sec-ch-ua"
+        S.headers.update({"accept-language": "de-DE", "user-agent": "Custom"})
+        Keys = list(S.headers)
+        assert Keys.index("accept-language") < Keys.index("user-agent")
+        S.client_identifier = "firefox_148"
+        assert S.headers["user-agent"] == "Custom" and S.headers["accept-language"] == "de-DE"
+        assert "sec-ch-ua" not in S.headers and S.pseudo_header_order[1] == ":path"
+        S.force_http1 = True
+        assert S.http_version == "1.1" and S.force_http1
+        S.force_http1 = False
+        assert S.http_version == "auto"
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            S.http_version = 3
+        assert S.with_protocol_racing
+        S.http_version = "auto"
+        S.client_identifier = "chrome_154"
+        with pytest.warns(UserWarning, match="HTTP/3"):
+            S.http_version = "h3"
+        with pytest.raises(yuke.SessionConfigurationError):
+            S.http_version = "x"
+        assert S.http_version == "3"
+        with pytest.warns(UserWarning, match="ALPN"):
+            S.configure(client_identifier="chrome_133", http_version="2")
+        S.local_address = "127.0.0.1"
+        S.reset_connection()
+    with pytest.raises(TypeError):
+        yuke.Session().get("https://x", allow_redirect=False)
+
+
+@RequiresNative
+def TestCookieJarApi(tmp_path):
+    with yuke.Session(cookies=[{"domain": ".etsy.com", "name": "datadome", "value": "a", "path": "/"}]) as S:
+        S.cookies.update({"datadome": "b"})
+        assert len(S.cookies) == 1 and S.cookies["datadome"] == "b"
+        S.cookies.set("x", "1", domain=".etsy.com", path="/", secure=True, http_only=True, same_site="Lax")
+        S.cookies.load("a=1; b=2", domain=".example.com")
+        assert S.cookies.to_dict(domain="api.etsy.com") == {"datadome": "b", "x": "1"}
+        assert S.cookies.to_dict(domain="example.com") == {"a": "1", "b": "2"}
+        Cookie = S.cookies.get_cookie("x")
+        assert Cookie.domain == ".etsy.com" and Cookie.secure and Cookie.has_nonstandard_attr("HttpOnly")
+        Exported = S.cookies.export(tmp_path / "account.json")
+        assert {C["name"] for C in Exported} == {"datadome", "x", "a", "b"}
+        assert S.cookies.remove("x", domain=".etsy.com") == 1
+        assert S.cookies.clear_domain("etsy.com") == 1
+        S.cookies.update({"free": "1"})
+        assert S.cookies.get("free") == "1" and S.cookies.to_dict(domain="anything.org")["free"] == "1"
+    with yuke.Session(cookies=tmp_path / "account.json") as Again:
+        assert len(Again.cookies) == 4

@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+
+# native builds
+yuke/bin/*.dll
+yuke/bin/*.so
+yuke/bin/*.dylib
+yuke/bin/*.h
+tests/NativeBuild/
+site/
+Setup.log
+Setup.Result.json
+claude/

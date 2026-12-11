@@ -1,0 +1,50 @@
+site_name: yuke
+site_description: A requests-style HTTP client with real browser TLS, HTTP/2 and HTTP/3 fingerprints
+docs_dir: ../docs
+site_dir: ../site
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - scheme: slate
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  features:
+    - navigation.instant
+    - navigation.sections
+    - content.code.copy
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+
+nav:
+  - Home: index.md
+  - Quick start: QuickStart.md
+  - Guide:
+      - Requests: Requests.md
+      - Profiles: Profiles.md
+      - Headers: Headers.md
+      - HTTP versions: HttpVersions.md
+      - Custom fingerprints: CustomFingerprints.md
+      - Cookies: Cookies.md
+      - Async: Async.md
+  - Reference:
+      - Configuration: Configuration.md
+      - Building and testing: Building.md
+      - Changelog: Changelog.md
