@@ -26,7 +26,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/randomtempusername123/yuke"
-Documentation = "https://github.com/randomtempusername123/yuke/tree/main/docs"
+Documentation = "https://github.com/randomtempusername123/yuke#contents"
 Changelog = "https://github.com/randomtempusername123/yuke/blob/main/CHANGELOG.md"
 Issues = "https://github.com/randomtempusername123/yuke/issues"
 

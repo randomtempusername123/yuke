@@ -2,92 +2,457 @@
 
 # yuke
 
+[![PyPI](https://img.shields.io/pypi/v/yuke)](https://pypi.org/project/yuke/)
+[![Python](https://img.shields.io/pypi/pyversions/yuke)](https://pypi.org/project/yuke/)
+[![Build](https://github.com/randomtempusername123/yuke/actions/workflows/build.yml/badge.svg)](https://github.com/randomtempusername123/yuke/actions/workflows/build.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/randomtempusername123/yuke/blob/main/LICENSE)
+
 </div>
-
----
-
-```python
-import yuke
-
-with yuke.Session(yuke.Profile.Chrome) as s:   # newest Chrome (also the default)
-    r = s.get("https://tls.peet.ws/api/all")
-    print(r.http_version, r.json()["tls"]["ja4"])
-```
-
-## Why yuke
-
-| | |
-|---|---|
-| **86 browser profiles** | Chrome 103–154, Brave, Firefox 102–148, Safari macOS / iOS / iPad, Opera, OkHttp, mobile apps. `client_identifier` is a `Literal`, so your IDE completes it and catches typos. |
-| **Real browser headers** | Every profile ships its browser's navigation headers (`user-agent`, `sec-ch-ua`, `accept`, `sec-fetch-*`, `priority`, …) in the browser's order, plus its HTTP/2 pseudo header order. |
-| **Your order wins** | Pass headers in a different order and yuke sends them in *your* order, keeping the profile's layout for everything else. |
-| **Custom fingerprints** | Build a client from a JA3 string; everything JA3 can't express is filled with Chrome 154 values and GREASE is restored automatically. |
-| **HTTP/1.1, 2, 3** | `http_version="auto" | "1.1" | "2" | "3"` per session or per request; `r.http_version` tells you what was actually used. |
-| **A cookie jar that behaves** | One cookie per `(name, domain, path)`, one per name on the wire, server deletions honoured, browser-export import/export. |
-| **Sync and async** | `Session` and `AsyncSession` share one interface; async requests run truly in parallel. |
-| **Fails early** | Contradictory options raise `SessionConfigurationError` before anything touches the network. |
-
-## Install
 
 ```bash
 pip install yuke
 ```
 
-Wheels for Windows (x64), Linux (x64, ARM64, manylinux 2.28) and macOS (Intel, Apple Silicon) include the
-native library; Python 3.9+. To build from source see [Building](https://github.com/randomtempusername123/yuke/blob/main/docs/Building.md).
-
-## A tour
-
 ```python
-import asyncio
 import yuke
-from yuke import Profile
 
-s = yuke.Session(
-    Profile.Firefox,
-    proxy="socks5://user:pass@host:1080",
-    timeout=20,
-)
-s.headers.update({"accept-language": "de-DE,de;q=0.9"})
-s.cookies.load("cookies.json")                    # browser export
+s = yuke.Session(yuke.Profile.Chrome, timeout=20)
+s.headers.update({"referer": "https://etsy.com"})
 
-r = s.post("https://httpbin.org/post", json={"a": 1}, http_version="1.1")
-r.raise_for_status()
-print(r.status_code, r.http_version, r.cookies, r.history, r.elapsed)
-
-# Presigned S3 POST: form fields first, multipart byte-for-byte like Chrome
-s.post(url, data={"key": "uploads/42", "policy": "..."},
-       files={"file": ("blob", pdf_bytes, "application/pdf")})
-
-s.client_identifier = Profile.Chrome              # switch profile, cookies stay
-s.http_version = 3                                # HTTP/3 with HTTP/2 fallback
-s.reset_connection()                              # force a fresh TLS handshake
-
-async def main():
-    async with yuke.AsyncSession() as a:
-        rs = await asyncio.gather(*(a.get(u) for u in urls))
-
-yuke.find("chrome_15")    # ['chrome_150', 'chrome_150_PSK', 'chrome_152', ...]
+r = s.get("https://tls.peet.ws/api/all")
+print(r.status_code, r.http_version, r.json()["tls"]["ja4"])
 ```
 
-## Documentation
+Wheels for **Windows x64**, **Linux x64 / ARM64** and **macOS Intel / Apple Silicon**, Python 3.9+.
+No Python dependencies. Fully typed. Powered by [tls-client](https://github.com/bogdanfinn/tls-client).
+
+---
+
+## Contents
+
+| | | |
+|---|---|---|
+| [Session](#session) | [Profiles](#profiles) | [Cookies](#cookies) |
+| [Requests](#requests) | [Headers](#headers) | [Async](#async) |
+| [Response](#response) | [HTTP versions](#http-versions) | [Errors](#errors) |
+| [Changing settings](#changing-settings) | [Custom fingerprints](#custom-fingerprints) | [Utilities](#utilities) |
+| | | [Building](#building-from-source) |
+
+---
+
+## Session
+
+A `Session` keeps one fingerprint, its connection pools and a cookie jar. Use it as a context manager or call `close()`.
+
+```python
+with yuke.Session(
+    yuke.Profile.Chrome,                 # browser profile (default: newest Chrome)
+    proxy="socks5://user:pass@host:1080",
+    timeout=20,
+    headers={"accept-language": "de-DE"},
+    cookies="session=abc; theme=dark",
+) as s:
+    r = s.get("https://example.com")
+```
+
+<details open>
+<summary><b>All session options</b></summary>
+
+| Option | Default | What it does |
+|---|---|---|
+| `client_identifier` | `Profile.Default` | Browser profile, e.g. `Profile.Chrome`, `Profile.Firefox148` |
+| `headers` | — | Headers for every request, merged into the profile headers **in your order** |
+| `header_order` | — | Explicit header order; other headers follow |
+| `use_profile_headers` | `True` | Start with the profile's real browser headers |
+| `cookies` | — | Browser-export JSON, file path, dict or `"a=1; b=2"` |
+| `timeout` | `30.0` | Seconds for the whole request incl. redirects; `None` = none |
+| `follow_redirects` | `True` | Follow 3xx |
+| `max_redirects` | `30` | Limit; exceeding it raises `TooManyRedirects` |
+| `proxy` / `proxies` | — | `http://`, `https://` or `socks5://`; `proxies={"https": ...}` like requests |
+| `verify` | `True` | Verify TLS certificates |
+| `certificate_pinning` | — | `{host: [base64 SPKI sha256]}`; `*.host` covers subdomains |
+| `http_version` | `"auto"` | `"auto"`, `"1.1"`, `"2"`, `"3"` — see [HTTP versions](#http-versions) |
+| `force_http1` / `disable_http3` / `with_protocol_racing` | `False` | Same as `http_version="1.1"` / `"2"` / `"3"` |
+| `random_tls_extension_order` | `True` | Shuffle TLS extensions per connection, as Chrome does |
+| `pseudo_header_order` | profile | HTTP/2 pseudo header order, `"m,a,s,p"` |
+| `server_name_overwrite` | — | SNI to send instead of the URL host |
+| `local_address` | — | Local IP (or `IP:port`) to connect from |
+| `disable_ipv4` / `disable_ipv6` | `False` | IPv6-only / IPv4-only |
+| `disable_session_tickets` | `False` | No TLS session resumption |
+| `ja3_string` + TLS options | — | Custom fingerprint, see [Custom fingerprints](#custom-fingerprints) |
+
+</details>
+
+| Member | |
+|---|---|
+| `s.headers` | Ordered, case-insensitive [headers](#headers) |
+| `s.cookies` | The [cookie jar](#cookies) |
+| `s.settings` | Current options as a dict |
+| `s.configure(**options)` | Change several options at once |
+| `s.reset_connection()` | Drop pooled connections: the next request does a fresh TLS handshake |
+| `s.transport_count()` | Cached Go clients (at most `Session.MAX_TRANSPORTS` = 8) |
+| `s.close()`, `s.closed` | Close the session |
+
+---
+
+## Requests
+
+```python
+s.get(url, params={"q": "shoes"})
+s.post(url, json={"a": 1})
+s.post(url, data={"user": "me", "password": "..."})       # form
+s.put(url, data=b"\x00raw bytes")
+s.patch(url, json={"op": "replace"})
+s.delete(url)
+s.head(url)
+s.options(url)
+s.request("PROPFIND", url)
+```
+
+Every method spells out its parameters, so your IDE shows them and a typo is a `TypeError` immediately.
+
+| Parameter | |
+|---|---|
+| `params` | Query string (dict or list of pairs) |
+| `data` | Form dict / pairs, `str`, `bytes` or a file object |
+| `json` | Serialized compactly as `application/json` |
+| `files` | Multipart upload, see below |
+| `headers` | Merged into the session headers in your order; `None` removes one |
+| `cookies` | This request only; override jar cookies with the same name |
+| `timeout` | Seconds; `None` = none; default = session timeout |
+| `allow_redirects`, `max_redirects` | Override the session's redirect settings |
+| `proxy` | Proxy for this request; `None` = direct |
+| `http_version` | HTTP version for this request only |
+| `header_order` | Header order for this request |
+| `host_override` | `Host` header to send instead of the URL host |
+
+**Multipart, byte for byte like Chrome.** Boundary `----WebKitFormBoundary` + 16 characters, CRLF, no
+`Content-Type` on plain fields, `data` fields first in their order — exactly what signed uploads such as
+S3 presigned POSTs expect.
+
+```python
+s.post(url, data={"key": "uploads/42", "policy": policy},
+       files={"file": ("report.pdf", pdf_bytes, "application/pdf")})
+
+files = [("meta", (None, '{"v": 1}', "application/json")),   # None filename = plain field
+         ("photo", ("cat.jpg", open("cat.jpg", "rb")))]       # a list keeps the exact order
+```
+
+**Redirects** behave like a browser: POST becomes GET on 301/302/303, body kept on 307/308,
+`Authorization` dropped when the host changes, cookies stored from every hop, `r.history` filled.
+
+---
+
+## Response
+
+| Member | |
+|---|---|
+| `r.status_code`, `r.ok`, `r.reason` | Status; `ok` is `True` below 400 |
+| `r.headers` | Case-insensitive headers; `r.headers_list` keeps every raw pair |
+| `r.text`, `r.content`, `r.json()` | Body (gzip, deflate, br and zstd already decoded) |
+| `r.encoding` | Charset from `Content-Type`; assignable |
+| `r.cookies` | Cookies set by this response only; `r.set_cookies` has the raw lines |
+| `r.history` | Redirect responses that led here |
+| `r.url`, `r.method`, `r.elapsed` | Final URL, method, `timedelta` |
+| `r.http_version` | Protocol actually used: `"1.1"`, `"2"` or `"3"` (`r.used_protocol` = raw string) |
+| `r.is_redirect` | 3xx with a `Location` |
+| `r.raise_for_status()` | Raises `HTTPError` for 4xx / 5xx |
+
+---
+
+## Profiles
+
+A profile is a complete browser identity: TLS ClientHello, HTTP/2 settings and priorities, pseudo header
+order, HTTP/3 settings (where available) **and the browser's default headers**.
+
+```python
+yuke.Session(yuke.Profile.Chrome)       # newest Chrome in this build
+yuke.Session(yuke.Profile.Chrome144)    # a fixed version
+yuke.Session("firefox_148")             # a plain name works too
+yuke.Session()                          # Profile.Default == Profile.Chrome
+```
+
+| Always the newest | Fixed versions (`yuke.Profile.<TAB>`) |
+|---|---|
+| `Profile.Chrome`, `Profile.ChromePsk` | `Chrome103` … `Chrome154`, `Chrome154Psk`, `Chrome116PskPq` |
+| `Profile.Firefox` | `Firefox102` … `Firefox148`, `Firefox147Psk` |
+| `Profile.Safari`, `Profile.SafariIos`, `Profile.SafariIpad` | `Safari15_6_1`, `Safari27_2`, `SafariIos15_5` … `SafariIos26_0`, `SafariIpad15_6` |
+| `Profile.Brave`, `Profile.Opera`, `Profile.OkHttp` | `Brave146`, `Opera89` … `Opera91`, `OkHttp4Android7` … `OkHttp4Android13` |
+| `Profile.Default` | apps: `ZalandoIosMobile`, `NikeAndroidMobile`, `MmsIos`, `MeshAndroid`, `ConfirmedIos`, `Cloudscraper`, … |
+
+`Psk` profiles resume TLS sessions with a pre-shared key, like a returning browser. Pin a fixed version when
+your fingerprint must not change between yuke releases.
+
+```python
+yuke.find("chrome_15")     # ['chrome_150', 'chrome_150_PSK', 'chrome_152', 'chrome_152_PSK', 'chrome_154', 'chrome_154_PSK']
+yuke.ALL_IDENTIFIERS       # all 86 names
+yuke.default_headers("chrome_154")              # the profile's headers, in order
+yuke.profile_pseudo_header_order("firefox_148") # [':method', ':path', ':authority', ':scheme']
+```
+
+A typo never silently falls back to another browser:
+
+```text
+SessionConfigurationError: unknown client_identifier 'chrome154'; did you mean: 'chrome_154', 'chrome_152', 'chrome_150'?; ...
+```
+
+<details>
+<summary><b>What the default headers look like</b></summary>
+
+```text
+sec-ch-ua: "Chromium";v="154", "Google Chrome";v="154", "Not A(Brand";v="99"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "Windows"
+upgrade-insecure-requests: 1
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,...
+sec-fetch-site: none
+sec-fetch-mode: navigate
+sec-fetch-user: ?1
+sec-fetch-dest: document
+accept-encoding: gzip, deflate, br, zstd
+accept-language: en-US,en;q=0.9
+priority: u=0, i
+```
+
+`sec-ch-ua` is generated with Chromium's own brand algorithm, so it matches the real browser of each version.
+Firefox profiles send Firefox's headers (with `te: trailers`), Safari profiles the macOS, iPhone or iPad set.
+Turn them off with `use_profile_headers=False`.
+
+</details>
+
+---
+
+## Headers
+
+Header order is part of the fingerprint. Three rules decide it:
+
+1. **The profile defines the layout** — a new session starts with the browser's headers in the browser's order.
+2. **Your order wins** — headers you pass keep the browser's *positions*, but those positions are filled
+   in *your* order. New headers go to the end, `None` removes a header.
+3. **`header_order` beats everything** — listed headers first, the rest after.
+
+```python
+s.headers.update({"accept-language": "de-DE", "user-agent": "MyAgent/1.0"})
+# ..., accept-language, accept, ..., user-agent, priority   ← swapped, as you passed them
+
+s.get(url, headers={"referer": "https://etsy.com/"})     # this request only
+s.get(url, headers={"sec-fetch-user": None})             # drop a header
+s.get(url, header_order=["user-agent", "accept"])        # explicit order
+```
+
+`Cookie` goes where browsers put it (before `priority`), `Content-Type` is added for `json` / `data` / `files`.
+
+---
+
+## HTTP versions
+
+```python
+s = yuke.Session(http_version="auto")      # default for the session
+r = s.get(url, http_version="1.1")         # this request only
+r.http_version                             # what was really used
+s.http_version = 3                         # also 1/"h1", 2/"h2", "h3", "quic", None/"auto"
+```
+
+| Value | Behaviour | Fingerprint |
+|---|---|---|
+| `"auto"` | ALPN as in the profile: HTTP/2, fallback HTTP/1.1 | identical to the browser |
+| `"1.1"` | ALPN forced to `http/1.1` | JA4 `…h2_…` → `…h1_…` |
+| `"2"` | `h3` removed from ALPN / ALPS | unchanged for most profiles; `chrome_133*` changes (warning) |
+| `"3"` | Chrome-style racing: QUIC first, HTTP/2 after 300 ms, winner cached per host | TLS as in the profile |
+
+HTTP/3 needs a `socks5://` proxy (an HTTP proxy would leak your IP over UDP — rejected up front). Browser-exact
+HTTP/3 settings exist for `chrome_144*`, `firefox_147*` and `firefox_148`; other profiles warn.
+
+Each transport configuration (version, proxy, profile, TLS options) gets its own pooled client, up to 8 per
+session, so parallel requests with different settings never share a connection.
+
+---
+
+## Custom fingerprints
+
+Build a client from a JA3 string instead of a profile. Everything JA3 cannot express is filled with
+**Chrome 154** values, and GREASE is restored automatically for Chromium JA3 strings printed without it — a
+bare Chrome JA3 produces the same JA4 and peetprint as the profile.
+
+```python
+s = yuke.Session(ja3_string="771,4865-4866-4867-49195-...,0-23-65281-10-11-35-16-5-13-18-51-45-43-27-17613-65037,4588-29-23-24,0")
+```
+
+<details>
+<summary><b>All fingerprint options and their Chrome defaults</b></summary>
+
+| Option | Default |
+|---|---|
+| `supported_signature_algorithms` | GREASE, MLDSA44, MLDSA65, MLDSA87, ECDSAWithP256AndSHA256, PSSWithSHA256, PKCS1WithSHA256, ECDSAWithP384AndSHA384, PSSWithSHA384, PKCS1WithSHA384, PSSWithSHA512, PKCS1WithSHA512 |
+| `supported_versions` | GREASE, 1.3, 1.2 |
+| `key_share_curves` | GREASE, X25519MLKEM768, X25519 |
+| `alpn_protocols` / `alps_protocols` | h2, http/1.1 / h2 |
+| `cert_compression_algos` | brotli |
+| `ech_candidate_cipher_suites` / `ech_candidate_payloads` | (HKDF_SHA256, AEAD_AES_128_GCM) / 128, 160, 192, 224 |
+| `trust_anchors_payload` | Chrome's trust anchors (extension 51764) |
+| `supported_delegated_credentials_algorithms`, `record_size_limit` | Firefox values when extensions 34 / 28 are present |
+| `h2_settings`, `h2_settings_order`, `connection_flow` | HEADER_TABLE_SIZE 65536, ENABLE_PUSH 0, INITIAL_WINDOW_SIZE 6291456, MAX_HEADER_LIST_SIZE 262144; 15663105 |
+| `pseudo_header_order`, `priority_frames`, `header_priority` | Chrome's |
+| `fill_custom_with_chrome_defaults` | `True`; `False` = no defaults, no GREASE restoration |
+
+```python
+yuke.Session(
+    ja3_string="771,4865-...,0-23-...,4588-29-23-24,0",
+    key_share_curves=["GREASE", "X25519MLKEM768", "X25519"],
+    alpn_protocols=["h2", "http/1.1"],
+    h2_settings={"HEADER_TABLE_SIZE": 65536, "INITIAL_WINDOW_SIZE": 6291456},
+    pseudo_header_order="m,a,s,p",
+    priority_frames=[{"streamID": 3, "priorityParam": {"weight": 201, "streamDep": 0, "exclusive": False}}],
+)
+```
+
+`client_identifier` and `ja3_string` are mutually exclusive; TLS options without `ja3_string` raise
+`SessionConfigurationError`.
+
+</details>
+
+---
+
+## Cookies
+
+`s.cookies` is a real browser jar: one cookie per **(name, domain, path)** — `etsy.com` and `.etsy.com` are
+the same — one cookie per name on the wire (the most specific), never sent to other hosts, and a server's
+`Max-Age=0` really deletes it.
+
+```python
+s = yuke.Session(cookies=json.load(open("account.json")))   # browser export (EditThisCookie, Cookie-Editor)
+
+s.cookies.load("a=1; b=2", domain=".example.com")           # Cookie header string, JSON, file, dict
+s.cookies.update({"datadome": value})                       # no domain: overwrites the existing one
+s.cookies.set("x", "1", domain=".etsy.com", secure=True, http_only=True, same_site="Lax")
+s.cookies["sid"] = "abc"
+
+s.cookies.get("datadome")                 # most specific value
+s.cookies.to_dict(domain="etsy.com")      # {name: value} that apply to etsy.com
+s.cookies.to_dict(url="https://www.etsy.com/cart")   # exactly what that request sends
+s.cookies.get_cookie("datadome")          # http.cookiejar.Cookie
+s.cookies.export("account.json")          # save in browser-export format
+
+s.cookies.remove("datadome", domain=".etsy.com")
+s.cookies.clear_domain("etsy.com")        # domain and subdomains
+s.cookies.clear()
+```
+
+Cookies survive profile, proxy and HTTP version changes. `s.get(url, cookies={...})` overrides jar cookies for one request.
+
+---
+
+## Changing settings
+
+Every option is an attribute. Change it between requests; cookies stay, the next request uses a client with the new settings.
+
+```python
+s.client_identifier = yuke.Profile.Firefox    # profile headers switch too, your own headers stay
+s.http_version = "1.1"
+s.proxy = "http://other:8080"
+s.timeout = 10
+s.configure(verify=False, disable_session_tickets=True)
+s.reset_connection()                          # fresh TLS handshake on the next request
+```
+
+Contradictions are rejected **before** any network I/O with `SessionConfigurationError`: profile + JA3,
+HTTP/3 with an HTTP proxy, IPv4 and IPv6 both disabled, pinning with `verify=False`, a pseudo header order
+that differs from the profile, unknown profiles (with suggestions).
+
+---
+
+## Async
+
+`AsyncSession` has the same options, attributes and cookie jar; request methods are coroutines. Requests
+really run in parallel — the GIL is released while Go works.
+
+```python
+import asyncio, yuke
+
+async def main(urls):
+    async with yuke.AsyncSession(yuke.Profile.Chrome) as s:
+        rs = await asyncio.gather(*(s.get(u) for u in urls))
+        r = await s.post(url, json={"a": 1}, http_version="1.1")   # per-request settings
+
+yuke.AsyncSession.configure_executor(128)    # shared thread pool size (default 64)
+```
+
+In concurrent code pass `proxy=` / `http_version=` per request: session attributes are shared by all coroutines.
+`s.sync` is the underlying `Session`.
+
+---
+
+## Errors
+
+All exceptions derive from `yuke.YukeError`.
+
+| Exception | Raised when |
+|---|---|
+| `SessionConfigurationError` | Invalid or contradictory options — before any network I/O |
+| `InvalidURL` | The URL cannot be parsed |
+| `Timeout` | The request exceeded `timeout` (also a `TimeoutError`) |
+| `ConnectionError` | DNS failure, refused or reset connection |
+| `ProxyError` | The proxy failed |
+| `TLSError` | Handshake, certificate or pinning failure |
+| `TooManyRedirects` | More than `max_redirects` redirects |
+| `HTTPError` | `raise_for_status()` on 4xx / 5xx (`e.response` attached) |
+| `LibraryNotFound` | The native library is missing |
+
+---
+
+## Utilities
 
 | | |
 |---|---|
-| [Quick start](https://github.com/randomtempusername123/yuke/blob/main/docs/QuickStart.md) | Install, first requests, sessions |
-| [Requests](https://github.com/randomtempusername123/yuke/blob/main/docs/Requests.md) | Parameters, bodies, multipart, redirects, timeouts, proxies, errors |
-| [Profiles](https://github.com/randomtempusername123/yuke/blob/main/docs/Profiles.md) | The 86 profiles, typing, default headers, pseudo headers |
-| [Headers](https://github.com/randomtempusername123/yuke/blob/main/docs/Headers.md) | How header order is decided |
-| [HTTP versions](https://github.com/randomtempusername123/yuke/blob/main/docs/HttpVersions.md) | `auto`, `1.1`, `2`, `3` and what they do to your fingerprint |
-| [Custom fingerprints](https://github.com/randomtempusername123/yuke/blob/main/docs/CustomFingerprints.md) | JA3 clients, Chrome defaults, GREASE, HTTP/2 tuning |
-| [Cookies](https://github.com/randomtempusername123/yuke/blob/main/docs/Cookies.md) | The cookie jar, identity rules, browser export |
-| [Async](https://github.com/randomtempusername123/yuke/blob/main/docs/Async.md) | `AsyncSession` and the shared thread pool |
-| [Configuration](https://github.com/randomtempusername123/yuke/blob/main/docs/Configuration.md) | Every session option, changing options at runtime |
-| [Building](https://github.com/randomtempusername123/yuke/blob/main/docs/Building.md) | Native library, wheels, CI, tests |
+| `yuke.get / post / put / patch / delete / head / options / request` | One-off request with a fresh session |
+| `yuke.default_headers(name)` | A profile's default headers, in order |
+| `yuke.find(text)` / `yuke.ALL_IDENTIFIERS` | Search / list profiles |
+| `yuke.available_profiles()` | Profiles compiled into the loaded library |
+| `yuke.profile_pseudo_header_order(name)` | A profile's HTTP/2 pseudo header order |
+| `yuke.encode_multipart(fields, files)` | Chrome-exact multipart body and `Content-Type` |
+| `yuke.chrome_boundary()` | A `----WebKitFormBoundary…` boundary |
+| `yuke.normalize_http_version(v)` | `3` → `"3"`, `"h1"` → `"1.1"`, … |
+| `yuke.Headers`, `yuke.CaseInsensitiveDict` | The header containers |
+| `yuke.native_version()`, `yuke.library_path()` | Loaded native library |
 
-Serve the docs locally with `pip install mkdocs-material && mkdocs serve -f ci/DocsSite.yml`.
+---
 
-## License
+## Building from source
 
-MIT, see [LICENSE](https://github.com/randomtempusername123/yuke/blob/main/LICENSE). The bundled native library is built from
-[tls-client](https://github.com/bogdanfinn/tls-client) (BSD 3-Clause, see [LICENSE-TLS-CLIENT](https://github.com/randomtempusername123/yuke/blob/main/LICENSE-TLS-CLIENT)).
+<details>
+<summary><b>Build, test and release</b></summary>
+
+Requires **Go 1.24+** and a **C compiler** for cgo (Windows: MinGW-w64 gcc, Linux: gcc, macOS: Xcode CLT).
+
+```bash
+python build.py lib              # yuke/bin/yuke-<os>-<arch>.(dll|so|dylib)
+python build.py lib --update     # re-fetch tls-client (TLS_CLIENT_VERSION=v1.x.y pins one)
+python tools/GenProfiles.py      # regenerate yuke/profiles.py from the built library
+python build.py wheel            # dist/yuke-<version>-py3-none-<platform>.whl
+pip install -e ".[test]"
+
+cd go && go test ./...           # Go engine: cookie jar, header order, JA3 / GREASE
+pytest                           # tests/TestUnit.py offline; TestHttpbin.py and TestFingerprint.py need network
+```
+
+`python build.py lib --stdlib` builds a test library on Go's standard library (same engine, no
+fingerprinting) for running the suite without tls-client. `YUKE_HTTPBIN` points the tests at your own httpbin;
+`YUKE_LIBRARY` overrides which native library is loaded. On Windows, `Setup.bat` does all of the above.
+
+**Releasing.** Bump `version` in `pyproject.toml` and `__version__` in `yuke/__init__.py`, update
+`CHANGELOG.md`, push, then create a GitHub release with tag `vX.Y.Z`. The workflow builds wheels for all
+platforms, publishes them to PyPI via Trusted Publishing and attaches them to the release.
+
+</details>
+
+---
+
+<div align="center">
+
+MIT — see [LICENSE](https://github.com/randomtempusername123/yuke/blob/main/LICENSE) · the bundled native
+library is built from [tls-client](https://github.com/bogdanfinn/tls-client) (BSD 3-Clause, see
+[LICENSE-TLS-CLIENT](https://github.com/randomtempusername123/yuke/blob/main/LICENSE-TLS-CLIENT)) ·
+[Changelog](https://github.com/randomtempusername123/yuke/blob/main/CHANGELOG.md)
+
+</div>
