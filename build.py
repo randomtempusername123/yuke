@@ -71,7 +71,7 @@ def BuildLib(Target: Optional[str], Stdlib: bool, Update: bool) -> Path:
         Output = BinDir / f"yuke-{Target}.{Extensions[GoOs]}"
         Tags = []
     Output.parent.mkdir(parents=True, exist_ok=True)
-    Run(["go", "build", *Tags, "-buildmode=c-shared", "-trimpath", "-ldflags=-s -w", "-o", str(Output), "."],
+    Run(["go", "build", *Tags, "-buildmode=c-shared", "-trimpath", "-buildvcs=false", "-ldflags=-s -w", "-o", str(Output), "."],
         cwd=GoDir, env=Env)
     Output.with_suffix(".h").unlink(missing_ok=True)
     print(f"built {Output.relative_to(Root)} ({Output.stat().st_size // 1024} KiB)")
