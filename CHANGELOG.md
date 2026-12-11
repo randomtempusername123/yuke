@@ -1,6 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- `session.cookies.export()` writes exactly the EditThisCookie / Cookie-Editor format: keys `domain`,
+  `expirationDate` (omitted for session cookies), `hostOnly`, `httpOnly`, `name`, `path`, `sameSite`
+  (`"lax"`, `"strict"`, `"no_restriction"` or `null`), `secure`, `session`, `storeId` (`null`), `value`, in
+  that order, 4-space JSON. The file loads back with `Session(cookies=...)` or into the browser extension.
+- `export(url=...)` exports only the cookies that would be sent to that URL.
+- `sameSite` values `none` / `None` are normalized to `no_restriction` on import.
+- Example `examples/TryCookies.py`: loads a browser export, shows what is sent where, makes a request and
+  exports the jar back.
+- Documentation is now a single README with the full reference; the `docs/` folder is gone.
+
 ## 0.3.1
+
+- First release on PyPI: `pip install yuke`. Wheels for Windows x64, Linux x64 / ARM64 (manylinux 2.28) and
+  macOS Intel / Apple Silicon, built and published by GitHub Actions. MIT license; tls-client's BSD 3-Clause
+  notice ships in every wheel.
 
 - `Profiles` is now `Profile`, with readable names: `Profile.Chrome154`, `Profile.Firefox148`,
   `Profile.SafariIos26_0`, and family names that always point to the newest version:

@@ -17,3 +17,5 @@ site/
 Setup.log
 Setup.Result.json
 claude/
+cookies.json
+cookies.export.json

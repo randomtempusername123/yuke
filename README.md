@@ -361,6 +361,13 @@ browser or into `Session(cookies=...)`:
 ]
 ```
 
+[`examples/TryCookies.py`](https://github.com/randomtempusername123/yuke/blob/main/examples/TryCookies.py) walks through
+the whole cycle: load a browser export, see which cookies go to which site, make a request, export the jar back.
+
+```bash
+python examples/TryCookies.py cookies.json
+```
+
 Cookies survive profile, proxy and HTTP version changes. `s.get(url, cookies={...})` overrides jar cookies for one request.
 
 ---
@@ -475,6 +482,6 @@ platforms, publishes them to PyPI via Trusted Publishing and attaches them to th
 MIT — see [LICENSE](https://github.com/randomtempusername123/yuke/blob/main/LICENSE) · the bundled native
 library is built from [tls-client](https://github.com/bogdanfinn/tls-client) (BSD 3-Clause, see
 [LICENSE-TLS-CLIENT](https://github.com/randomtempusername123/yuke/blob/main/LICENSE-TLS-CLIENT)) ·
-[Changelog](https://github.com/randomtempusername123/yuke/blob/main/CHANGELOG.md)
+[Changelog](https://github.com/randomtempusername123/yuke/blob/main/CHANGELOG.md) · [Examples](https://github.com/randomtempusername123/yuke/tree/main/examples)
 
 </div>
