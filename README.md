@@ -2,12 +2,6 @@
 
 # yuke
 
-**A requests-style HTTP client for Python that looks exactly like a real browser on the wire.**
-
-TLS (JA3 / JA4 / peetprint) · HTTP/2 (SETTINGS, priorities, pseudo headers) · HTTP/3 · header order · cookies
-
-Powered by [bogdanfinn/tls-client](https://github.com/bogdanfinn/tls-client) · zero Python dependencies · fully typed
-
 </div>
 
 ---
