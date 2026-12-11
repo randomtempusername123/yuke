@@ -332,11 +332,33 @@ s.cookies.get("datadome")                 # most specific value
 s.cookies.to_dict(domain="example.com")      # {name: value} that apply to example.com
 s.cookies.to_dict(url="https://www.example.com/cart")   # exactly what that request sends
 s.cookies.get_cookie("datadome")          # http.cookiejar.Cookie
-s.cookies.export("account.json")          # save in browser-export format
+s.cookies.export("account.json")          # save in browser-export format (returns the list too)
+s.cookies.export(url="https://www.example.com/")   # only cookies sent to that URL
 
 s.cookies.remove("datadome", domain=".example.com")
 s.cookies.clear_domain("example.com")        # domain and subdomains
 s.cookies.clear()
+```
+
+`export()` writes exactly what EditThisCookie / Cookie-Editor produce, so the file goes straight back into a
+browser or into `Session(cookies=...)`:
+
+```json
+[
+    {
+        "domain": ".example.com",
+        "expirationDate": 1828536434.532912,
+        "hostOnly": false,
+        "httpOnly": false,
+        "name": "datadome",
+        "path": "/",
+        "sameSite": "lax",
+        "secure": true,
+        "session": false,
+        "storeId": null,
+        "value": "..."
+    }
+]
 ```
 
 Cookies survive profile, proxy and HTTP version changes. `s.get(url, cookies={...})` overrides jar cookies for one request.

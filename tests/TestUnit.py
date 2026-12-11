@@ -217,3 +217,34 @@ def TestCookieJarApi(tmp_path):
         assert S.cookies.get("free") == "1" and S.cookies.to_dict(domain="anything.org")["free"] == "1"
     with yuke.Session(cookies=tmp_path / "account.json") as Again:
         assert len(Again.cookies) == 4
+
+
+@RequiresNative
+def TestCookieExportMatchesBrowserFormat(tmp_path):
+    import json
+
+    Original = [
+        {"domain": "www.example.com", "hostOnly": True, "httpOnly": False, "name": "recent", "path": "/",
+         "sameSite": None, "secure": False, "session": True, "storeId": None, "value": "{\"ids\":[1,2]}"},
+        {"domain": "www.example.com", "expirationDate": 1828536432.469568, "hostOnly": True, "httpOnly": False,
+         "name": "ua", "path": "/", "sameSite": None, "secure": False, "session": False, "storeId": None, "value": "abc"},
+        {"domain": ".example.com", "expirationDate": 1803938472.954079, "hostOnly": False, "httpOnly": True,
+         "name": "session-key", "path": "/", "sameSite": None, "secure": True, "session": False, "storeId": None, "value": "k|1"},
+        {"domain": ".example.com", "expirationDate": 1828536434.532912, "hostOnly": False, "httpOnly": False,
+         "name": "datadome", "path": "/", "sameSite": "lax", "secure": True, "session": False, "storeId": None, "value": "d~1"},
+        {"domain": ".www.example.com", "expirationDate": 1804773459.894602, "hostOnly": False, "httpOnly": True,
+         "name": "binding", "path": "/", "sameSite": "no_restriction", "secure": True, "session": False, "storeId": None, "value": "j.w.t"},
+    ]
+    Source = tmp_path / "cookies.json"
+    Source.write_text(json.dumps(Original, indent=4))
+    with yuke.Session(cookies=Source) as S:
+        Exported = S.cookies.export(tmp_path / "out.json")
+    Key = lambda Item: (Item["domain"], Item["name"])
+    assert sorted(Exported, key=Key) == sorted(Original, key=Key)
+    for Item in Exported:
+        Expected = ["domain", "expirationDate", "hostOnly", "httpOnly", "name", "path", "sameSite", "secure", "session", "storeId", "value"]
+        if Item["session"]:
+            Expected.remove("expirationDate")
+        assert list(Item) == Expected
+    Written = (tmp_path / "out.json").read_text()
+    assert Written.startswith("[\n    {\n        \"domain\"") and json.loads(Written) == Exported

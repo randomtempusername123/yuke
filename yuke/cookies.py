@@ -48,13 +48,36 @@ def FromExport(Item: Mapping[str, Any]) -> Cookie:
     }
     SameSite = Item.get("sameSite") or Item.get("same_site")
     if SameSite:
-        Out["sameSite"] = str(SameSite).lower()
+        Out["sameSite"] = SameSiteNames.get(str(SameSite).lower(), str(SameSite).lower())
     Expires = Item.get("expirationDate", Item.get("expires", Item.get("expiry")))
     if Expires in (None, 0, -1, "") or Item.get("session") is True:
         Out["session"] = True
     else:
         Out["session"] = False
         Out["expirationDate"] = float(Expires)
+    return Out
+
+
+SameSiteNames = {"lax": "lax", "strict": "strict", "none": "no_restriction",
+                 "no_restriction": "no_restriction", "unspecified": "unspecified"}
+
+
+def ToExport(Item: Mapping[str, Any]) -> Cookie:
+    Out: Cookie = {"domain": Item.get("domain") or ""}
+    if not Item.get("session", True) and Item.get("expirationDate"):
+        Out["expirationDate"] = Item["expirationDate"]
+    SameSite = SameSiteNames.get(str(Item.get("sameSite") or "").lower())
+    Out.update({
+        "hostOnly": bool(Item.get("hostOnly")),
+        "httpOnly": bool(Item.get("httpOnly")),
+        "name": Item["name"],
+        "path": Item.get("path") or "/",
+        "sameSite": SameSite,
+        "secure": bool(Item.get("secure")),
+        "session": bool(Item.get("session", True)),
+        "storeId": None,
+        "value": Item.get("value", ""),
+    })
     return Out
 
 
@@ -87,12 +110,21 @@ class CookieJar:
         """Every cookie, or only those that would be sent to ``url``."""
         return Native.Call("YukeGetCookies", self.Sid(), url or "")["cookies"]
 
-    def export(self, path: Union[str, "os.PathLike[str]", None] = None) -> List[Cookie]:
-        """All cookies in browser-export format; also written to ``path`` as JSON."""
-        Items = self.list()
+    def export(self, path: Union[str, "os.PathLike[str]", None] = None, *, url: Optional[str] = None) -> List[Cookie]:
+        """Every cookie (or those sent to ``url``) in the browser-export format of
+        EditThisCookie / Cookie-Editor, ready for :meth:`load` or a browser
+        extension. When ``path`` is given the list is also written there as JSON.
+
+        Each cookie has exactly these keys, in this order: ``domain``,
+        ``expirationDate`` (omitted for session cookies), ``hostOnly``,
+        ``httpOnly``, ``name``, ``path``, ``sameSite`` (``null`` when unset),
+        ``secure``, ``session``, ``storeId`` (``null``), ``value``.
+        """
+        Items = [ToExport(Item) for Item in self.list(url)]
         if path is not None:
             with open(path, "w", encoding="utf-8") as Handle:
-                json.dump(Items, Handle, indent=2, ensure_ascii=False)
+                json.dump(Items, Handle, indent=4, ensure_ascii=False)
+                Handle.write("\n")
         return Items
 
     def to_dict(self, domain: Optional[str] = None, url: Optional[str] = None) -> Dict[str, str]:
