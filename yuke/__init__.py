@@ -33,6 +33,8 @@ from .profiles import (
     ClientIdentifier,
     ClientIdentifiers,
     Profile,
+    ProfileChoice,
+    ProfileNames,
     find,
 )
 from .sessions import UNSET, Session
@@ -41,7 +43,7 @@ __version__ = "0.3.2"
 
 __all__ = [
     "Session", "AsyncSession", "Response", "Headers", "CaseInsensitiveDict", "CookieJar",
-    "Profile", "ClientIdentifiers", "ClientIdentifier", "ALL_IDENTIFIERS", "find", "profiles",
+    "Profile", "ProfileNames", "ProfileChoice", "ClientIdentifiers", "ClientIdentifier", "ALL_IDENTIFIERS", "find", "profiles",
     "PROFILES_WITH_H3_ALPN", "PROFILES_WITH_HTTP3_SETTINGS", "HttpVersion", "UNSET",
     "request", "get", "head", "options", "post", "put", "patch", "delete",
     "default_headers", "encode_multipart", "chrome_boundary", "normalize_http_version",

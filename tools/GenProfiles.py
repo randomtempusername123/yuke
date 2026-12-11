@@ -75,6 +75,21 @@ class Profile:
 
 DefaultProfile: ClientIdentifiers = Profile.Default
 
+ProfileNames = Literal[
+@@AttrLiteral@@
+]
+QQNames accepted by ``Session(Profile=...)``: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``, ...QQ
+
+ProfileChoice = Union[ProfileNames, ClientIdentifiers]
+
+ProfileAttributes = {Name.lower(): Value for Name, Value in vars(Profile).items() if Name[:1].isupper()}
+
+
+def ResolveProfile(Value: str) -> str:
+    if Value in ALL_IDENTIFIERS:
+        return Value
+    return ProfileAttributes.get(Value.replace("-", "_").lower(), Value)
+
 
 def KnownNames() -> List[str]:
     try:
@@ -190,7 +205,10 @@ def main():
     Names = sorted(set(Names), key=SortKey)
     Literal = "\n".join(f'    "{N}",' for N in Names)
     Constants = "\n".join(f'    {AttributeName(N)}: ClientIdentifiers = "{N}"' for N in Names)
-    Output = (Header.replace("QQ", Quote).replace("@@Literal@@", Literal)
+    Attributes = [Line.split(":")[0].strip() for Line in Families(Names).splitlines() if ": ClientIdentifiers" in Line]
+    Attributes += [AttributeName(N) for N in Names]
+    AttrLiteral = "\n".join(f'    "{A}",' for A in Attributes)
+    Output = (Header.replace("QQ", Quote).replace("@@AttrLiteral@@", AttrLiteral).replace("@@Literal@@", Literal)
               .replace("@@Aliases@@", Families(Names)).replace("@@Constants@@", Constants))
     (Root / "yuke" / "profiles.py").write_text(Output, encoding="utf-8")
     print(f"wrote {len(Names)} profiles")

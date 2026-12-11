@@ -12,6 +12,7 @@ Root = Path(__file__).resolve().parents[1]
 
 SessionOptions = [
     ("client_identifier", "Optional[ClientIdentifiers]", "None", "Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``."),
+    ("Profile", "Optional[ProfileChoice]", "None", "Same as ``client_identifier`` by name: ``\"Chrome\"``, ``\"Firefox148\"``, ``\"SafariIos26_0\"``."),
     ("ja3_string", "Optional[str]", "None", "Custom client from a JA3 string instead of a profile."),
     ("fill_custom_with_chrome_defaults", "bool", "True", "Fill unset custom TLS fields with Chrome 154 values and restore GREASE."),
     ("supported_signature_algorithms", "Optional[Sequence[str]]", "None", "Custom client: signature algorithms."),
@@ -71,7 +72,7 @@ BodyParams = [
     ("json", "Any", "None", "Body serialized as compact JSON."),
     ("files", "FilesType", "None", "Multipart files: ``{'f': (name, content, type)}`` or a list of pairs."),
 ]
-ApiSessionOptions = ["client_identifier", "ja3_string", "verify", "proxies", "use_profile_headers"]
+ApiSessionOptions = ["client_identifier", "Profile", "ja3_string", "verify", "proxies", "use_profile_headers"]
 Methods = [("get", False), ("head", False), ("options", False), ("delete", False), ("post", True), ("put", True), ("patch", True)]
 
 

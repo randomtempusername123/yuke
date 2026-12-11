@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Union
 
 from . import Native
 from .exceptions import SessionConfigurationError
-from .profiles import PROFILES_WITH_H3_ALPN, PROFILES_WITH_HTTP3_SETTINGS, DefaultProfile, ValidateIdentifier
+from .profiles import PROFILES_WITH_H3_ALPN, PROFILES_WITH_HTTP3_SETTINGS, DefaultProfile, ResolveProfile, ValidateIdentifier
 
 HttpVersion = Literal["auto", "1.1", "2", "3"]
 HttpVersionInput = Union[HttpVersion, Literal["h1", "h2", "h3", "quic", "1", "http/1.1"], int, float, None]
@@ -144,8 +144,24 @@ def CheckTransport(Version: str, Proxy: Optional[str], Identifier: Optional[str]
         )
 
 
+def ApplyProfileAlias(Changes: Mapping[str, Any]) -> Dict[str, Any]:
+    Changes = dict(Changes)
+    Alias = Changes.pop("Profile", None)
+    if Alias is None:
+        return Changes
+    Resolved = ResolveProfile(str(Alias))
+    Given = Changes.get("client_identifier")
+    if Given and Given != Resolved:
+        raise SessionConfigurationError(
+            f"Profile={Alias!r} and client_identifier={Given!r} disagree: pass only one of them"
+        )
+    Changes["client_identifier"] = Resolved
+    return Changes
+
+
 def Validate(Options: Dict[str, Any], Changes: Mapping[str, Any]) -> Dict[str, Any]:
     """Merge ``Changes`` into ``Options`` and return the validated result."""
+    Changes = ApplyProfileAlias(Changes)
     Result = dict(Options)
     FromFlags = HttpVersionFromFlags(Changes)
     for Key, Value in Changes.items():

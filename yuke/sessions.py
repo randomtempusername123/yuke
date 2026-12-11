@@ -14,7 +14,7 @@ from .BrowserHeaders import default_headers
 from .Config import HttpVersionInput
 from .cookies import CookieJar, CookieSource
 from .models import Headers, Response
-from .profiles import ClientIdentifiers, DefaultProfile
+from .profiles import ClientIdentifiers, DefaultProfile, ProfileChoice
 
 TimeoutType = Union[float, int, Tuple[Optional[float], Optional[float]], None]
 
@@ -53,6 +53,16 @@ class Option:
         obj.configure(**{self.Name: value})
 
 
+class ProfileOption:
+    """``s.Profile``: the active profile; assign a name such as ``"Firefox"``."""
+
+    def __get__(self, obj: Any, objtype: Any = None) -> Any:
+        return self if obj is None else obj.Options["client_identifier"]
+
+    def __set__(self, obj: Any, value: Any) -> None:
+        obj.configure(Profile=value)
+
+
 class FlagOption:
     """``force_http1`` / ``disable_http3`` / ``with_protocol_racing`` as views of ``http_version``."""
 
@@ -86,6 +96,7 @@ class Session:
     MAX_TRANSPORTS = 8
 
     client_identifier = Option()
+    Profile = ProfileOption()
     ja3_string = Option()
     fill_custom_with_chrome_defaults = Option()
     pseudo_header_order = Option()
@@ -111,6 +122,7 @@ class Session:
         self,
         client_identifier: Optional[ClientIdentifiers] = None,
         *,
+        Profile: Optional[ProfileChoice] = None,
         ja3_string: Optional[str] = None,
         fill_custom_with_chrome_defaults: bool = True,
         supported_signature_algorithms: Optional[Sequence[str]] = None,
@@ -155,6 +167,7 @@ class Session:
         """
         Args:
             client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
+            Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
             ja3_string: Custom client from a JA3 string instead of a profile.
             fill_custom_with_chrome_defaults: Fill unset custom TLS fields with Chrome 154 values and restore GREASE.
             supported_signature_algorithms: Custom client: signature algorithms.
@@ -198,6 +211,7 @@ class Session:
         """
         self.Init(
             client_identifier=client_identifier,
+            Profile=Profile,
             ja3_string=ja3_string,
             fill_custom_with_chrome_defaults=fill_custom_with_chrome_defaults,
             supported_signature_algorithms=supported_signature_algorithms,
@@ -557,7 +571,7 @@ class Session:
     def configure(self, **options: Any) -> "Session":
         """Change any constructor option. The change is validated as a whole
         before it is applied; cookies are kept."""
-        Unknown = set(options) - set(Config.Defaults) - set(PythonOnly) - set(Config.LowLevelFlags)
+        Unknown = set(options) - set(Config.Defaults) - set(PythonOnly) - set(Config.LowLevelFlags) - {"Profile"}
         if Unknown:
             raise TypeError(f"unknown option(s): {', '.join(sorted(Unknown))}")
         if "proxies" in options:

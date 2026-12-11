@@ -2,6 +2,10 @@
 
 ## 0.3.2
 
+- `Session(Profile="Chrome")`: pick a profile by name — `"Chrome"`, `"Firefox148"`, `"SafariIos26_0"`, any
+  `yuke.Profile` attribute or tls-client name — with IDE completion inside the quotes (`yuke.ProfileNames`).
+  `s.Profile` reads or switches the profile. `client_identifier` keeps working; passing both with different
+  values raises `SessionConfigurationError`.
 - `session.cookies.export()` writes exactly the EditThisCookie / Cookie-Editor format: keys `domain`,
   `expirationDate` (omitted for session cookies), `hostOnly`, `httpOnly`, `name`, `path`, `sameSite`
   (`"lax"`, `"strict"`, `"no_restriction"` or `null`), `secure`, `session`, `storeId` (`null`), `value`, in

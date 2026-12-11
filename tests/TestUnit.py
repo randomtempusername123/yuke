@@ -248,3 +248,23 @@ def TestCookieExportMatchesBrowserFormat(tmp_path):
         assert list(Item) == Expected
     Written = (tmp_path / "out.json").read_text()
     assert Written.startswith("[\n    {\n        \"domain\"") and json.loads(Written) == Exported
+
+
+@RequiresNative
+def TestProfileKeyword():
+    with yuke.Session(Profile="Chrome") as S:
+        assert S.client_identifier == yuke.Profile.Chrome == S.Profile
+    with yuke.Session(Profile="Firefox148", timeout=None) as S:
+        assert S.client_identifier == "firefox_148" and S.timeout is None
+        assert S.headers["user-agent"].endswith("Firefox/148.0")
+        S.Profile = "chrome"
+        assert S.client_identifier == yuke.Profile.Chrome and "sec-ch-ua" in S.headers
+    with yuke.Session(Profile="chrome_154") as S:
+        assert S.Profile == "chrome_154"
+    with yuke.Session(Profile=yuke.Profile.SafariIos) as S:
+        assert S.Profile == yuke.Profile.SafariIos
+    with pytest.raises(yuke.SessionConfigurationError, match="disagree"):
+        yuke.Session(Profile="Chrome", client_identifier="firefox_148")
+    with pytest.raises(yuke.SessionConfigurationError, match="did you mean"):
+        yuke.Session(Profile="Chrom154")
+    assert "Chrome" in typing.get_args(yuke.ProfileNames) and "SafariIos26_0" in typing.get_args(yuke.ProfileNames)

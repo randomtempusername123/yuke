@@ -16,7 +16,7 @@ pip install yuke
 ```python
 import yuke
 
-s = yuke.Session(yuke.Profile.Chrome, timeout=20)
+s = yuke.Session(Profile="Chrome", timeout=20)
 s.headers.update({"referer": "https://example.com"})
 
 r = s.get("https://tls.peet.ws/api/all")
@@ -46,7 +46,7 @@ A `Session` keeps one fingerprint, its connection pools and a cookie jar. Use it
 
 ```python
 with yuke.Session(
-    yuke.Profile.Chrome,                 # browser profile (default: newest Chrome)
+    Profile="Chrome",                    # browser profile (default: newest Chrome)
     proxy="socks5://user:pass@host:1080",
     timeout=20,
     headers={"accept-language": "de-DE"},
@@ -60,7 +60,8 @@ with yuke.Session(
 
 | Option | Default | What it does |
 |---|---|---|
-| `client_identifier` | `Profile.Default` | Browser profile, e.g. `Profile.Chrome`, `Profile.Firefox148` |
+| `Profile` | `"Chrome"` | Browser profile by name: `"Chrome"`, `"Firefox148"`, `"SafariIos26_0"`, … |
+| `client_identifier` | `Profile.Default` | The same as a tls-client name (`"chrome_154"`) or `yuke.Profile.Chrome`; use one of the two |
 | `headers` | — | Headers for every request, merged into the profile headers **in your order** |
 | `header_order` | — | Explicit header order; other headers follow |
 | `use_profile_headers` | `True` | Start with the profile's real browser headers |
@@ -166,19 +167,25 @@ A profile is a complete browser identity: TLS ClientHello, HTTP/2 settings and p
 order, HTTP/3 settings (where available) **and the browser's default headers**.
 
 ```python
-yuke.Session(yuke.Profile.Chrome)       # newest Chrome in this build
-yuke.Session(yuke.Profile.Chrome144)    # a fixed version
-yuke.Session("firefox_148")             # a plain name works too
-yuke.Session()                          # Profile.Default == Profile.Chrome
+yuke.Session(Profile="Chrome")          # newest Chrome in this build
+yuke.Session(Profile="Chrome144")       # a fixed version
+yuke.Session(Profile="SafariIos")       # newest Safari on iPhone
+yuke.Session()                          # the default: newest Chrome
+
+s.Profile = "Firefox"                   # switch later; cookies stay, profile headers follow
 ```
 
-| Always the newest | Fixed versions (`yuke.Profile.<TAB>`) |
+`Profile=` takes any name from the table below (your IDE completes it inside the quotes). The same names
+exist as constants — `yuke.Profile.Chrome`, `yuke.Profile.Firefox148` — and tls-client's own names work
+everywhere too: `Profile="chrome_154"`, `client_identifier="chrome_154"`.
+
+| Always the newest | Fixed versions |
 |---|---|
-| `Profile.Chrome`, `Profile.ChromePsk` | `Chrome103` … `Chrome154`, `Chrome154Psk`, `Chrome116PskPq` |
-| `Profile.Firefox` | `Firefox102` … `Firefox148`, `Firefox147Psk` |
-| `Profile.Safari`, `Profile.SafariIos`, `Profile.SafariIpad` | `Safari15_6_1`, `Safari27_2`, `SafariIos15_5` … `SafariIos26_0`, `SafariIpad15_6` |
-| `Profile.Brave`, `Profile.Opera`, `Profile.OkHttp` | `Brave146`, `Opera89` … `Opera91`, `OkHttp4Android7` … `OkHttp4Android13` |
-| `Profile.Default` | apps: `ZalandoIosMobile`, `NikeAndroidMobile`, `MmsIos`, `MeshAndroid`, `ConfirmedIos`, `Cloudscraper`, … |
+| `"Chrome"`, `"ChromePsk"` | `"Chrome103"` … `"Chrome154"`, `"Chrome154Psk"`, `"Chrome116PskPq"` |
+| `"Firefox"` | `"Firefox102"` … `"Firefox148"`, `"Firefox147Psk"` |
+| `"Safari"`, `"SafariIos"`, `"SafariIpad"` | `"Safari15_6_1"`, `"Safari27_2"`, `"SafariIos15_5"` … `"SafariIos26_0"`, `"SafariIpad15_6"` |
+| `"Brave"`, `"Opera"`, `"OkHttp"` | `"Brave146"`, `"Opera89"` … `"Opera91"`, `"OkHttp4Android7"` … `"OkHttp4Android13"` |
+| `"Default"` | apps: `"ZalandoIosMobile"`, `"NikeAndroidMobile"`, `"MmsIos"`, `"MeshAndroid"`, `"ConfirmedIos"`, `"Cloudscraper"`, … |
 
 `Psk` profiles resume TLS sessions with a pre-shared key, like a returning browser. Pin a fixed version when
 your fingerprint must not change between yuke releases.
@@ -377,7 +384,7 @@ Cookies survive profile, proxy and HTTP version changes. `s.get(url, cookies={..
 Every option is an attribute. Change it between requests; cookies stay, the next request uses a client with the new settings.
 
 ```python
-s.client_identifier = yuke.Profile.Firefox    # profile headers switch too, your own headers stay
+s.Profile = "Firefox"                         # profile headers switch too, your own headers stay
 s.http_version = "1.1"
 s.proxy = "http://other:8080"
 s.timeout = 10
@@ -400,7 +407,7 @@ really run in parallel — the GIL is released while Go works.
 import asyncio, yuke
 
 async def main(urls):
-    async with yuke.AsyncSession(yuke.Profile.Chrome) as s:
+    async with yuke.AsyncSession(Profile="Chrome") as s:
         rs = await asyncio.gather(*(s.get(u) for u in urls))
         r = await s.post(url, json={"a": 1}, http_version="1.1")   # per-request settings
 

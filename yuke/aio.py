@@ -16,7 +16,7 @@ from .Body import CookiesType, DataType, FilesType, HeadersType, ParamsType
 from .Config import HttpVersionInput
 from .cookies import CookieJar, CookieSource
 from .models import Headers, Response
-from .profiles import ClientIdentifiers
+from .profiles import ClientIdentifiers, ProfileChoice
 from .sessions import UNSET, Session, TimeoutType
 
 Pool: Optional[ThreadPoolExecutor] = None
@@ -51,6 +51,7 @@ class AsyncSession:
         self,
         client_identifier: Optional[ClientIdentifiers] = None,
         *,
+        Profile: Optional[ProfileChoice] = None,
         ja3_string: Optional[str] = None,
         fill_custom_with_chrome_defaults: bool = True,
         supported_signature_algorithms: Optional[Sequence[str]] = None,
@@ -96,6 +97,7 @@ class AsyncSession:
         """
         Args:
             client_identifier: Built-in profile, e.g. ``Profile.Chrome`` or ``Profile.Firefox148``. ``None`` = ``Profile.Default``.
+            Profile: Same as ``client_identifier`` by name: ``"Chrome"``, ``"Firefox148"``, ``"SafariIos26_0"``.
             ja3_string: Custom client from a JA3 string instead of a profile.
             fill_custom_with_chrome_defaults: Fill unset custom TLS fields with Chrome 154 values and restore GREASE.
             supported_signature_algorithms: Custom client: signature algorithms.
@@ -142,6 +144,7 @@ class AsyncSession:
             AsyncSession.configure_executor(max_workers)
         object.__setattr__(self, "Sync", Session(
             client_identifier=client_identifier,
+            Profile=Profile,
             ja3_string=ja3_string,
             fill_custom_with_chrome_defaults=fill_custom_with_chrome_defaults,
             supported_signature_algorithms=supported_signature_algorithms,
