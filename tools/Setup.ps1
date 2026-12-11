@@ -26,8 +26,10 @@ function IsAscii([string]$Text) { return $Text -match '^[\x00-\x7F]*$' }
 
 function FindGcc {
     $Candidates = @()
-    $Candidates += Get-ChildItem -Path (Join-Path $Root "claude") -Recurse -Depth 3 -Filter gcc.exe -ErrorAction SilentlyContinue |
-                   Where-Object { $_.Directory.Name -eq "bin" }
+    foreach ($Base in $Root, (Split-Path -Parent $Root)) {
+        $Candidates += Get-ChildItem -Path (Join-Path $Base "claude") -Recurse -Depth 3 -Filter gcc.exe -ErrorAction SilentlyContinue |
+                       Where-Object { $_.Directory.Name -eq "bin" }
+    }
     $Candidates += Get-Item "C:\mingw64\bin\gcc.exe" -ErrorAction SilentlyContinue
     $Packages = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
     if (Test-Path $Packages) {
