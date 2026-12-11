@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "yuke"
-version = "0.3.1"
+version = "0.3.2"
 description = "requests-style HTTP client with real browser TLS, HTTP/2 and HTTP/3 fingerprints, powered by bogdanfinn/tls-client"
 readme = "README.md"
 requires-python = ">=3.9"

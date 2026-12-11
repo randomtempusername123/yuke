@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - `session.cookies.export()` writes exactly the EditThisCookie / Cookie-Editor format: keys `domain`,
   `expirationDate` (omitted for session cookies), `hostOnly`, `httpOnly`, `name`, `path`, `sameSite`
