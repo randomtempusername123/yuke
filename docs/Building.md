@@ -32,7 +32,7 @@ and builds a wheel:
 | Runner | Wheel tag |
 |---|---|
 | `windows-latest` | `win_amd64` |
-| `macos-14` | `macosx_11_0_arm64` |
+| `macos-15` | `macosx_11_0_arm64` |
 | `macos-15-intel` | `macosx_11_0_x86_64` |
 | `ubuntu-latest` in `manylinux_2_28_x86_64` | `manylinux_2_28_x86_64` (verified with `auditwheel`) |
 | `ubuntu-24.04-arm` in `manylinux_2_28_aarch64` | `manylinux_2_28_aarch64` |
