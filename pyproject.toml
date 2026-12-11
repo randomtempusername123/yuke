@@ -4,19 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "yuke"
-version = "0.3.2"
-description = "requests-style HTTP client with real browser TLS, HTTP/2 and HTTP/3 fingerprints, powered by bogdanfinn/tls-client"
+version = "0.4.0"
+description = ""
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
-license-files = ["LICENSE", "LICENSE-TLS-CLIENT"]
+license-files = ["LICENSE", "licenses/ThirdPartyNotices.txt"]
 authors = [{ name = "randomtempusername123", email = "randomtempusername123@users.noreply.github.com" }]
-keywords = ["tls", "ja3", "ja4", "fingerprint", "http2", "requests", "tls-client"]
+keywords = ["tls", "ja3", "ja4", "fingerprint", "http2", "http3", "requests"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",

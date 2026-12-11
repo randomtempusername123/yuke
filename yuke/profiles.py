@@ -3,8 +3,8 @@
 Pick a profile by name: ``Session(Profile="Chrome")`` is always the newest
 Chrome of this build, ``Session(Profile="Chrome154")`` a fixed version. Your
 IDE completes the names (``ProfileNames``). The same names are constants on
-``Profile`` (``Profile.Chrome == "chrome_154"``), and tls-client's own names
-(``ClientIdentifiers``) work everywhere too.
+``Profile`` (``Profile.Chrome == "chrome_154"``), and the internal names
+(``ClientIdentifiers``, e.g. ``"chrome_154"``) are accepted too.
 """
 
 from __future__ import annotations
@@ -464,13 +464,13 @@ def ValidateIdentifier(Name: str) -> str:
         return Lowered[Name.lower()]
     if Name in ALL_IDENTIFIERS:
         raise SessionConfigurationError(
-            f"client_identifier {Name!r} is not compiled into this native library; "
-            "rebuild it with `python build.py lib --update`"
+            f"Profile {Name!r} is not compiled into this native library; "
+            "rebuild it with `python tools/build.py lib --update`"
         )
     Close = ", ".join(repr(Item) for Item in suggest(Name))
     Hint = f"did you mean: {Close}?; " if Close else ""
     raise SessionConfigurationError(
-        f"unknown client_identifier {Name!r}; {Hint}"
+        f"unknown Profile {Name!r}; {Hint}"
         f'newest built-in profiles: Profile="Chrome" ({Profile.Chrome!r}, default), '
         f'Profile="ChromePsk" ({Profile.ChromePsk!r}), Profile="Firefox" ({Profile.Firefox!r}); '
         'all of them: yuke.ProfileNames or yuke.find("chrome")'

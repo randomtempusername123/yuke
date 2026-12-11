@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build the yuke native library and wheel.
 
-    python build.py lib                        native library for this machine -> yuke/bin/
-    python build.py lib --update               re-fetch tls-client master (or TLS_CLIENT_VERSION=v1.x.y)
-    python build.py lib --target windows-amd64 cross-compile (needs a matching C compiler)
-    python build.py lib --stdlib               test build without tls-client -> tests/NativeBuild/
-    python build.py wheel                      wheel with the libraries in yuke/bin/ -> dist/
-    python build.py all                        lib + wheel
+    python tools/build.py lib                        native library for this machine -> yuke/bin/
+    python tools/build.py lib --update               re-fetch the Go dependencies (YUKE_ENGINE_VERSION pins one)
+    python tools/build.py lib --target darwin-arm64  cross-compile (needs a matching C compiler)
+    python tools/build.py lib --stdlib               test build on Go's standard library -> tests/NativeBuild/
+    python tools/build.py wheel                      wheel with the libraries in yuke/bin/ -> dist/
+    python tools/build.py all                        lib + wheel
 
 Requirements: Go >= 1.24 and a C compiler for cgo (Windows: MinGW-w64 gcc).
 """
@@ -22,15 +22,17 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-Root = Path(__file__).resolve().parent
+Root = Path(__file__).resolve().parents[1]
 GoDir = Root / "go"
 BinDir = Root / "yuke" / "bin"
-TlsClient = "github.com/bogdanfinn/tls-client"
+Engine = "github.com/bogdanfinn/tls-client"
 Extensions = {"windows": "dll", "linux": "so", "darwin": "dylib"}
 CrossCompilers = {
     "windows-amd64": "x86_64-w64-mingw32-gcc",
     "windows-386": "i686-w64-mingw32-gcc",
     "linux-arm64": "aarch64-linux-gnu-gcc",
+    "darwin-arm64": "clang -arch arm64",
+    "darwin-amd64": "clang -arch x86_64",
 }
 
 
@@ -48,10 +50,10 @@ def Run(Command: List[str], **Kwargs) -> None:
 
 
 def EnsureGoDeps(Update: bool) -> None:
-    if not Update and TlsClient in (GoDir / "go.mod").read_text() and (GoDir / "go.sum").is_file():
+    if not Update and Engine in (GoDir / "go.mod").read_text() and (GoDir / "go.sum").is_file():
         return
-    Version = os.environ.get("TLS_CLIENT_VERSION", "master")
-    Run(["go", "get", f"{TlsClient}@{Version}"], cwd=GoDir)
+    Version = os.environ.get("YUKE_ENGINE_VERSION", "master")
+    Run(["go", "get", f"{Engine}@{Version}"], cwd=GoDir)
     Run(["go", "mod", "tidy"], cwd=GoDir)
 
 
@@ -82,7 +84,7 @@ def BuildLib(Target: Optional[str], Stdlib: bool, Update: bool) -> Path:
 
 def BuildWheel() -> None:
     if not [P for P in BinDir.glob("yuke-*") if P.suffix in (".dll", ".so", ".dylib")]:
-        sys.exit("yuke/bin is empty: run `python build.py lib` first")
+        sys.exit("yuke/bin is empty: run `python tools/build.py lib` first")
     shutil.rmtree(Root / "build", ignore_errors=True)
     Run([sys.executable, "-m", "pip", "wheel", "--no-deps", "-w", "dist", "."], cwd=Root)
 
@@ -91,8 +93,8 @@ def main() -> None:
     Parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     Parser.add_argument("command", choices=["lib", "wheel", "all"])
     Parser.add_argument("--target", help="os-arch, e.g. windows-amd64, linux-arm64, darwin-arm64")
-    Parser.add_argument("--stdlib", action="store_true", help="test build without tls-client")
-    Parser.add_argument("--update", action="store_true", help="re-fetch tls-client")
+    Parser.add_argument("--stdlib", action="store_true", help="test build on Go's standard library")
+    Parser.add_argument("--update", action="store_true", help="re-fetch the Go dependencies")
     Args = Parser.parse_args()
     if Args.command in ("lib", "all"):
         BuildLib(Args.target, Args.stdlib, Args.update)

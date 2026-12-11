@@ -28,7 +28,7 @@ def Backend() -> str:
 
 
 RequiresNative = pytest.mark.skipif(not NativeAvailable(), reason="native library not built")
-RequiresTlsClient = pytest.mark.skipif(Backend() != "tls-client", reason="needs the real tls-client build")
+RequiresFullBuild = pytest.mark.skipif(Backend() != "native", reason="needs the full native build (python tools/build.py lib)")
 
 
 @pytest.fixture(scope="session")

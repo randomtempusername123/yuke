@@ -66,7 +66,7 @@ def Load() -> ctypes.CDLL:
     Target = library_path()
     if not Target.is_file():
         raise LibraryNotFound(
-            f"yuke native library not found at {Target}. Build it with `python build.py lib` "
+            f"yuke native library not found at {Target}. Build it with `python tools/build.py lib` "
             f"or point the {EnvVar} environment variable at it."
         )
     try:
@@ -116,7 +116,7 @@ def Call(Name: str, *Args: Any) -> Dict[str, Any]:
 
 
 def version() -> Dict[str, str]:
-    """``{"version": ..., "backend": "tls-client" | "stdlib"}`` of the loaded library."""
+    """``{"version": ..., "backend": "native" | "stdlib"}`` of the loaded library."""
     return Call("YukeVersion")
 
 
@@ -140,6 +140,5 @@ def default_profile() -> str:
     return DefaultName
 
 
-def profile_pseudo_header_order(client_identifier: str) -> List[str]:
-    """HTTP/2 pseudo header order sent by a built-in profile."""
-    return list(ProfileInfos().get(client_identifier, []))
+def PseudoHeaderOrder(Identifier: str) -> List[str]:
+    return list(ProfileInfos().get(Identifier, []))

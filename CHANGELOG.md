@@ -1,9 +1,38 @@
 # Changelog
 
+## 0.4.0
+
+Breaking changes:
+
+- `client_identifier` is gone: choose the profile with `Profile=` only (`Session(Profile="Chrome")`,
+  `s.Profile = "Firefox148"`). Lower-case names such as `"chrome_154"` are still accepted by `Profile=`.
+- `proxies=` is gone. `proxy=` takes one URL and is checked strictly when the session is created:
+  `scheme://[user:pass@]host:port` with scheme `http`, `https`, `socks5` or `socks5h`
+  (`"socks5://user:pass@host:1080"`). Anything else raises `SessionConfigurationError` before any network I/O.
+- The native backend reports itself as `"native"` (was the engine's name).
+
+New:
+
+- `retry=N` (session option and per request): repeat a request up to N more times on `Timeout`,
+  `ConnectionError`, `ProxyError` or `TLSError`. HTTP status codes are never retried.
+
+Fixed:
+
+- `cookies.export()` `expirationDate`: every cookie set with `Max-Age` now gets its own timestamp, taken when
+  it is stored, instead of one shared timestamp for the whole response; values are written with microsecond
+  precision like Chrome (6 decimals, not 7–9). Imported browser values round-trip unchanged.
+- PyPI page: Python version classifiers (3.9–3.14), so the "Python" badge resolves.
+
+Other:
+
+- `build.py`, `Setup.bat` and `Setup.ps1` moved to `tools/`; third-party license notices to `licenses/`.
+- `examples/TryCookies.py` removed; cookie export stays documented in the README.
+- Package summary on PyPI left empty for now.
+
 ## 0.3.2
 
 - `Session(Profile="Chrome")`: pick a profile by name — `"Chrome"`, `"Firefox148"`, `"SafariIos26_0"`, any
-  `yuke.Profile` attribute or tls-client name — with IDE completion inside the quotes (`yuke.ProfileNames`).
+  `yuke.Profile` attribute or lower-case name — with IDE completion inside the quotes (`yuke.ProfileNames`).
   `s.Profile` reads or switches the profile. `client_identifier` keeps working; passing both with different
   values raises `SessionConfigurationError`.
 - `session.cookies.export()` writes exactly the EditThisCookie / Cookie-Editor format: keys `domain`,
@@ -12,15 +41,13 @@
   that order, 4-space JSON. The file loads back with `Session(cookies=...)` or into the browser extension.
 - `export(url=...)` exports only the cookies that would be sent to that URL.
 - `sameSite` values `none` / `None` are normalized to `no_restriction` on import.
-- Example `examples/TryCookies.py`: loads a browser export, shows what is sent where, makes a request and
-  exports the jar back.
 - Documentation is now a single README with the full reference; the `docs/` folder is gone.
 
 ## 0.3.1
 
 - First release on PyPI: `pip install yuke`. Wheels for Windows x64, Linux x64 / ARM64 (manylinux 2.28) and
-  macOS Intel / Apple Silicon, built and published by GitHub Actions. MIT license; tls-client's BSD 3-Clause
-  notice ships in every wheel.
+  macOS Intel / Apple Silicon, built and published by GitHub Actions. MIT license; third-party
+  notices ship in every wheel.
 
 - `Profiles` is now `Profile`, with readable names: `Profile.Chrome154`, `Profile.Firefox148`,
   `Profile.SafariIos26_0`, and family names that always point to the newest version:
@@ -49,9 +76,9 @@
 - `s.reset_connection()`, `Session.MAX_TRANSPORTS`.
 
 ### Custom fingerprints
-- Renamed to the tls-client names: `ja3_string`, `supported_signature_algorithms`, `alpn_protocols`,
+- Renamed to the engine's option names: `ja3_string`, `supported_signature_algorithms`, `alpn_protocols`,
   `alps_protocols`, … New: `priority_frames`, `header_priority`, `fill_custom_with_chrome_defaults`.
-- Chrome 154 defaults (MLDSA signature algorithms, trust anchors from tls-client's `trust_anchors` package).
+- Chrome 154 defaults (MLDSA signature algorithms, Chrome's trust anchors).
 
 ### Cookies
 - `CookieJar` API: `load` (export, file, JSON, mapping or `"a=1; b=2"`), `update` without a domain overwrites

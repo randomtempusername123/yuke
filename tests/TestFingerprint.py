@@ -1,13 +1,13 @@
-"""Fingerprint tests against https://tls.peet.ws (real tls-client build + network)."""
+"""Fingerprint tests against https://tls.peet.ws (full native build + network)."""
 
 import os
 
 import pytest
 
 import yuke
-from conftest import RequiresTlsClient
+from conftest import RequiresFullBuild
 
-pytestmark = RequiresTlsClient
+pytestmark = RequiresFullBuild
 
 
 def HeaderName(Line):

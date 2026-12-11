@@ -124,7 +124,9 @@ def TestExplicitParameters(Cls):
         assert not any(P.kind is P.VAR_KEYWORD for P in Params.values())
         assert {"params", "headers", "cookies", "timeout", "proxy", "header_order", "host_override", "http_version"} <= set(Params)
     Init = inspect.signature(Cls.__init__).parameters
-    assert {"client_identifier", "random_tls_extension_order", "force_http1", "disable_http3",
+    assert "client_identifier" not in Init and "proxies" not in Init
+    assert list(Init)[1] == "Profile" and Init["retry"].default == 0
+    assert {"Profile", "random_tls_extension_order", "force_http1", "disable_http3",
             "with_protocol_racing", "local_address", "ja3_string", "priority_frames"} <= set(Init)
     assert Init["random_tls_extension_order"].default is True
 
@@ -143,7 +145,7 @@ def TestProfilesTyping():
 
 @RequiresNative
 @pytest.mark.parametrize("Kwargs, Message", [
-    ({"client_identifier": "chrome_154", "ja3_string": "771,4865,0,29,0"}, "mutually exclusive"),
+    ({"Profile": "Chrome", "ja3_string": "771,4865,0,29,0"}, "mutually exclusive"),
     ({"alpn_protocols": ["h2"]}, "custom client"),
     ({"ja3_string": "771,4865,0"}, "5 comma"),
     ({"http_version": "3", "proxy": "http://p:1"}, "socks5"),
@@ -153,8 +155,15 @@ def TestProfilesTyping():
     ({"disable_ipv4": True, "disable_ipv6": True}, "both"),
     ({"certificate_pinning": {"a.com": ["x"]}, "verify": False}, "verify"),
     ({"http_version": "4"}, "http_version"),
-    ({"client_identifier": "chrome154"}, "did you mean: 'chrome_154'.*Profile=\"Chrome\""),
-    ({"client_identifier": "chrome_154", "pseudo_header_order": "m,p,a,s"}, "m,a,s,p"),
+    ({"Profile": "Chrom154"}, "unknown Profile 'Chrom154'; did you mean: 'chrome_154'.*Profile=\"Chrome\""),
+    ({"Profile": "Chrome", "pseudo_header_order": "m,p,a,s"}, "m,a,s,p"),
+    ({"proxy": "host:1080"}, "socks5://user:pass@host:1080"),
+    ({"proxy": "socks4://host:1080"}, "schemes"),
+    ({"proxy": "socks5://user:pass@host"}, "proxy must look like"),
+    ({"proxy": "http://host:99999"}, "proxy must look like"),
+    ({"proxy": {"https": "http://h:1"}}, "proxy must look like"),
+    ({"retry": -1}, "retry"),
+    ({"retry": 1.5}, "retry"),
 ])
 def TestInvalidOptions(Kwargs, Message):
     with pytest.raises(yuke.SessionConfigurationError, match=Message):
@@ -164,13 +173,13 @@ def TestInvalidOptions(Kwargs, Message):
 @RequiresNative
 def TestSessionDefaultsAndReconfigure():
     with yuke.Session() as S:
-        assert S.client_identifier == yuke.Profile.Default and S.random_tls_extension_order
+        assert S.Profile == yuke.Profile.Default and S.random_tls_extension_order and S.retry == 0
         assert S.pseudo_header_order == [":method", ":authority", ":scheme", ":path"]
         assert list(S.headers)[0] == "sec-ch-ua"
         S.headers.update({"accept-language": "de-DE", "user-agent": "Custom"})
         Keys = list(S.headers)
         assert Keys.index("accept-language") < Keys.index("user-agent")
-        S.client_identifier = "firefox_148"
+        S.Profile = "Firefox148"
         assert S.headers["user-agent"] == "Custom" and S.headers["accept-language"] == "de-DE"
         assert "sec-ch-ua" not in S.headers and S.pseudo_header_order[1] == ":path"
         S.force_http1 = True
@@ -184,14 +193,14 @@ def TestSessionDefaultsAndReconfigure():
             S.http_version = 3
         assert S.with_protocol_racing
         S.http_version = "auto"
-        S.client_identifier = "chrome_154"
+        S.Profile = "Chrome"
         with pytest.warns(UserWarning, match="HTTP/3"):
             S.http_version = "h3"
         with pytest.raises(yuke.SessionConfigurationError):
             S.http_version = "x"
         assert S.http_version == "3"
         with pytest.warns(UserWarning, match="ALPN"):
-            S.configure(client_identifier="chrome_133", http_version="2")
+            S.configure(Profile="Chrome133", http_version="2")
         S.local_address = "127.0.0.1"
         S.reset_connection()
     with pytest.raises(TypeError):
@@ -253,18 +262,78 @@ def TestCookieExportMatchesBrowserFormat(tmp_path):
 @RequiresNative
 def TestProfileKeyword():
     with yuke.Session(Profile="Chrome") as S:
-        assert S.client_identifier == yuke.Profile.Chrome == S.Profile
+        assert S.Profile == yuke.Profile.Chrome
     with yuke.Session(Profile="Firefox148", timeout=None) as S:
-        assert S.client_identifier == "firefox_148" and S.timeout is None
+        assert S.Profile == "firefox_148" and S.timeout is None
         assert S.headers["user-agent"].endswith("Firefox/148.0")
         S.Profile = "chrome"
-        assert S.client_identifier == yuke.Profile.Chrome and "sec-ch-ua" in S.headers
+        assert S.Profile == yuke.Profile.Chrome and "sec-ch-ua" in S.headers
     with yuke.Session(Profile="chrome_154") as S:
         assert S.Profile == "chrome_154"
     with yuke.Session(Profile=yuke.Profile.SafariIos) as S:
         assert S.Profile == yuke.Profile.SafariIos
-    with pytest.raises(yuke.SessionConfigurationError, match="disagree"):
-        yuke.Session(Profile="Chrome", client_identifier="firefox_148")
+    with pytest.raises(TypeError):
+        yuke.Session(client_identifier="firefox_148")
+    with pytest.raises(TypeError):
+        yuke.Session(proxies={"https": "http://h:1"})
     with pytest.raises(yuke.SessionConfigurationError, match="did you mean"):
         yuke.Session(Profile="Chrom154")
     assert "Chrome" in typing.get_args(yuke.ProfileNames) and "SafariIos26_0" in typing.get_args(yuke.ProfileNames)
+
+
+@RequiresNative
+def TestValidProxies():
+    for Proxy in ("socks5://user:pass@host:1080", "socks5h://host:1080", "http://host:8080",
+                  "https://u:p@10.0.0.1:3128", "http://[::1]:8080"):
+        with yuke.Session(proxy=Proxy) as S:
+            assert S.proxy == Proxy
+    with yuke.Session() as S:
+        with pytest.raises(yuke.SessionConfigurationError):
+            S.proxy = "nonsense"
+        with pytest.raises(yuke.SessionConfigurationError):
+            S.build_payload("GET", "http://x/", proxy="host:1")
+
+
+@RequiresNative
+def TestRetryRepeatsNetworkErrors():
+    import time
+
+    with yuke.Session(timeout=2, retry=2) as S:
+        Started = time.monotonic()
+        with pytest.raises(yuke.ConnectionError):
+            S.get("http://127.0.0.1:1/")
+        Calls = []
+        Original = yuke.Native.Call
+
+        def Counting(Name, *Args):
+            if Name == "YukeRequest":
+                Calls.append(Name)
+            return Original(Name, *Args)
+
+        yuke.Native.Call = Counting
+        try:
+            with pytest.raises(yuke.ConnectionError):
+                S.get("http://127.0.0.1:1/")
+            assert len(Calls) == 3
+            Calls.clear()
+            with pytest.raises(yuke.ConnectionError):
+                S.get("http://127.0.0.1:1/", retry=0)
+            assert len(Calls) == 1
+            Calls.clear()
+            with pytest.raises(yuke.InvalidURL):
+                S.get("not a url")
+            assert len(Calls) == 1
+        finally:
+            yuke.Native.Call = Original
+
+
+@RequiresNative
+def TestExportExpiryLikeBrowser(tmp_path):
+    import json
+
+    Values = [1828538293.57016, 1828538293.333039, 1831188993.92633]
+    Source = [{"domain": ".example.com", "name": f"c{I}", "value": "1", "path": "/", "expirationDate": V,
+               "hostOnly": False, "session": False} for I, V in enumerate(Values)]
+    with yuke.Session(cookies=Source) as S:
+        Exported = {Item["name"]: Item["expirationDate"] for Item in S.cookies.export()}
+    assert [Exported[f"c{I}"] for I in range(3)] == Values

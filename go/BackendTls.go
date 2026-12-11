@@ -21,7 +21,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-const BackendName = "tls-client"
+const BackendName = "native"
 
 // The engine enforces timeouts through the request context.
 const ClientTimeoutMs = 24 * 60 * 60 * 1000
@@ -241,7 +241,7 @@ func NewTransport(Cfg TransportConfig) (Transport, error) {
 		return nil, NewErr("config", "%v", Err)
 	}
 	if Client == nil {
-		return nil, NewErr("config", "tls-client returned no client")
+		return nil, NewErr("config", "the TLS engine returned no client")
 	}
 	return &TlsTransport{Client: Client}, nil
 }

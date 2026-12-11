@@ -2,8 +2,8 @@
 
 # yuke
 
-[![PyPI](https://img.shields.io/pypi/v/yuke)](https://pypi.org/project/yuke/)
-[![Python](https://img.shields.io/pypi/pyversions/yuke)](https://pypi.org/project/yuke/)
+[![PyPI](https://img.shields.io/pypi/v/yuke?cacheSeconds=3600)](https://pypi.org/project/yuke/)
+[![Python](https://img.shields.io/pypi/pyversions/yuke?cacheSeconds=3600)](https://pypi.org/project/yuke/)
 [![Build](https://github.com/randomtempusername123/yuke/actions/workflows/build.yml/badge.svg)](https://github.com/randomtempusername123/yuke/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/randomtempusername123/yuke/blob/main/LICENSE)
 
@@ -26,7 +26,7 @@ print(r.status_code, r.http_version, r.json()["tls"]["ja4"])
 ```
 
 Wheels for **Windows x64**, **Linux x64 / ARM64** and **macOS Intel / Apple Silicon**, Python 3.9+.
-No Python dependencies. Fully typed. Powered by [tls-client](https://github.com/bogdanfinn/tls-client).
+No Python dependencies. Fully typed.
 
 ---
 
@@ -38,7 +38,7 @@ No Python dependencies. Fully typed. Powered by [tls-client](https://github.com/
 | [Requests](#requests) | [Headers](#headers) | [Async](#async) |
 | [Response](#response) | [HTTP versions](#http-versions) | [Errors](#errors) |
 | [Changing settings](#changing-settings) | [Custom fingerprints](#custom-fingerprints) | [Utilities](#utilities) |
-| | | [Building](#building-from-source) |
+| [Retries](#retries) | | [Building](#building-from-source) |
 
 ---
 
@@ -51,6 +51,7 @@ with yuke.Session(
     Profile="Chrome",                    # browser profile (default: newest Chrome)
     proxy="socks5://user:pass@host:1080",
     timeout=20,
+    retry=2,                             # repeat on timeouts and network errors
     headers={"accept-language": "de-DE"},
     cookies="session=abc; theme=dark",
 ) as s:
@@ -63,7 +64,6 @@ with yuke.Session(
 | Option | Default | What it does |
 |---|---|---|
 | `Profile` | `"Chrome"` | Browser profile by name: `"Chrome"`, `"Firefox148"`, `"SafariIos26_0"`, … |
-| `client_identifier` | — | Alternative to `Profile`: a tls-client name such as `"chrome_154"` |
 | `headers` | — | Headers for every request, merged into the profile headers **in your order** |
 | `header_order` | — | Explicit header order; other headers follow |
 | `use_profile_headers` | `True` | Start with the profile's real browser headers |
@@ -71,7 +71,8 @@ with yuke.Session(
 | `timeout` | `30.0` | Seconds for the whole request incl. redirects; `None` = none |
 | `follow_redirects` | `True` | Follow 3xx |
 | `max_redirects` | `30` | Limit; exceeding it raises `TooManyRedirects` |
-| `proxy` / `proxies` | — | `http://`, `https://` or `socks5://`; `proxies={"https": ...}` like requests |
+| `retry` | `0` | Extra attempts after `Timeout`, `ConnectionError`, `ProxyError` or `TLSError` — see [Retries](#retries) |
+| `proxy` | — | One proxy URL: `scheme://[user:pass@]host:port`, scheme `http`, `https`, `socks5` or `socks5h` |
 | `verify` | `True` | Verify TLS certificates |
 | `certificate_pinning` | — | `{host: [base64 SPKI sha256]}`; `*.host` covers subdomains |
 | `http_version` | `"auto"` | `"auto"`, `"1.1"`, `"2"`, `"3"` — see [HTTP versions](#http-versions) |
@@ -124,7 +125,8 @@ Every method spells out its parameters, so your IDE shows them and a typo is a `
 | `cookies` | This request only; override jar cookies with the same name |
 | `timeout` | Seconds; `None` = none; default = session timeout |
 | `allow_redirects`, `max_redirects` | Override the session's redirect settings |
-| `proxy` | Proxy for this request; `None` = direct |
+| `proxy` | Proxy for this request (same format); `None` = direct |
+| `retry` | Extra attempts for this request; default = session `retry` |
 | `http_version` | HTTP version for this request only |
 | `header_order` | Header order for this request |
 | `host_override` | `Host` header to send instead of the URL host |
@@ -177,7 +179,7 @@ yuke.Session()                          # the default: newest Chrome
 s.Profile = "Firefox"                   # switch later; cookies stay, profile headers follow
 ```
 
-`Profile=` takes any name from the table below; your IDE completes it inside the quotes. tls-client's own
+`Profile=` takes any name from the table below; your IDE completes it inside the quotes. Lower-case
 names work too (`Profile="chrome_154"`), and every name also exists as a constant if you prefer
 (`yuke.Profile.Chrome == "chrome_154"`).
 
@@ -202,7 +204,7 @@ yuke.profile_pseudo_header_order("firefox_148") # [':method', ':path', ':authori
 A typo never silently falls back to another browser:
 
 ```text
-SessionConfigurationError: unknown client_identifier 'Chrom154'; did you mean: 'chrome_154', 'chrome_152', 'chrome_150'?;
+SessionConfigurationError: unknown Profile 'Chrom154'; did you mean: 'chrome_154', 'chrome_152', 'chrome_150'?;
   newest built-in profiles: Profile="Chrome" ('chrome_154', default), ...
 ```
 
@@ -317,7 +319,7 @@ yuke.Session(
 )
 ```
 
-`client_identifier` and `ja3_string` are mutually exclusive; TLS options without `ja3_string` raise
+`Profile` and `ja3_string` are mutually exclusive; TLS options without `ja3_string` raise
 `SessionConfigurationError`.
 
 </details>
@@ -371,12 +373,11 @@ browser or into `Session(cookies=...)`:
 ]
 ```
 
-[`examples/TryCookies.py`](https://github.com/randomtempusername123/yuke/blob/main/examples/TryCookies.py) walks through
-the whole cycle: load a browser export, see which cookies go to which site, make a request, export the jar back.
-
-```bash
-python examples/TryCookies.py cookies.json
-```
+`expirationDate` is a Unix time in seconds with microsecond precision, exactly as Chrome stores it. Values
+loaded from a browser export come back unchanged. A cookie set by a server with `Max-Age` gets its own
+"now + Max-Age", taken when that cookie is stored — so several cookies from one response differ in the
+last digits, like in a browser export. (Before 0.4.0 every cookie of one response shared one timestamp and
+was written with nanosecond digits.)
 
 Cookies survive profile, proxy and HTTP version changes. `s.get(url, cookies={...})` overrides jar cookies for one request.
 
@@ -419,6 +420,20 @@ yuke.AsyncSession.configure_executor(128)    # shared thread pool size (default 
 
 In concurrent code pass `proxy=` / `http_version=` per request: session attributes are shared by all coroutines.
 `s.sync` is the underlying `Session`.
+
+---
+
+## Retries
+
+`retry=N` repeats a request up to N more times when it fails with `Timeout`, `ConnectionError`,
+`ProxyError` or `TLSError`. HTTP status codes are never retried — a 503 is a response, check it yourself.
+Configuration errors and invalid URLs fail at once.
+
+```python
+s = yuke.Session(retry=3)          # 1 attempt + up to 3 retries
+s.get(url, retry=0)                # no retries for this request
+s.retry = 1                        # change later
+```
 
 ---
 
@@ -465,19 +480,19 @@ All exceptions derive from `yuke.YukeError`.
 Requires **Go 1.24+** and a **C compiler** for cgo (Windows: MinGW-w64 gcc, Linux: gcc, macOS: Xcode CLT).
 
 ```bash
-python build.py lib              # yuke/bin/yuke-<os>-<arch>.(dll|so|dylib)
-python build.py lib --update     # re-fetch tls-client (TLS_CLIENT_VERSION=v1.x.y pins one)
-python tools/GenProfiles.py      # regenerate yuke/profiles.py from the built library
-python build.py wheel            # dist/yuke-<version>-py3-none-<platform>.whl
+python tools/build.py lib              # yuke/bin/yuke-<os>-<arch>.(dll|so|dylib)
+python tools/build.py lib --update     # re-fetch the Go dependencies
+python tools/GenProfiles.py            # regenerate yuke/profiles.py from the built library
+python tools/build.py wheel            # dist/yuke-<version>-py3-none-<platform>.whl
 pip install -e ".[test]"
 
-cd go && go test ./...           # Go engine: cookie jar, header order, JA3 / GREASE
-pytest                           # tests/TestUnit.py offline; TestHttpbin.py and TestFingerprint.py need network
+cd go && go test ./...                 # Go engine: cookie jar, header order, JA3 / GREASE
+pytest                                 # tests/TestUnit.py offline; TestHttpbin.py and TestFingerprint.py need network
 ```
 
-`python build.py lib --stdlib` builds a test library on Go's standard library (same engine, no
-fingerprinting) for running the suite without tls-client. `YUKE_HTTPBIN` points the tests at your own httpbin;
-`YUKE_LIBRARY` overrides which native library is loaded. On Windows, `Setup.bat` does all of the above.
+`python tools/build.py lib --stdlib` builds a test library on Go's standard library (same engine, no
+fingerprinting) for running the suite without the full build. `YUKE_HTTPBIN` points the tests at your own httpbin;
+`YUKE_LIBRARY` overrides which native library is loaded. On Windows, `tools\Setup.bat` does all of the above.
 
 **Releasing.** Bump `version` in `pyproject.toml` and `__version__` in `yuke/__init__.py`, update
 `CHANGELOG.md`, push, then create a GitHub release with tag `vX.Y.Z`. The workflow builds wheels for all
@@ -489,9 +504,7 @@ platforms, publishes them to PyPI via Trusted Publishing and attaches them to th
 
 <div align="center">
 
-MIT — see [LICENSE](https://github.com/randomtempusername123/yuke/blob/main/LICENSE) · the bundled native
-library is built from [tls-client](https://github.com/bogdanfinn/tls-client) (BSD 3-Clause, see
-[LICENSE-TLS-CLIENT](https://github.com/randomtempusername123/yuke/blob/main/LICENSE-TLS-CLIENT)) ·
-[Changelog](https://github.com/randomtempusername123/yuke/blob/main/CHANGELOG.md) · [Examples](https://github.com/randomtempusername123/yuke/tree/main/examples)
+MIT — see [LICENSE](https://github.com/randomtempusername123/yuke/blob/main/LICENSE) · [third-party notices](https://github.com/randomtempusername123/yuke/blob/main/licenses/ThirdPartyNotices.txt) ·
+[Changelog](https://github.com/randomtempusername123/yuke/blob/main/CHANGELOG.md)
 
 </div>

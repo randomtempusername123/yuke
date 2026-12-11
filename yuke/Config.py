@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import warnings
 from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Union
 
@@ -45,7 +46,7 @@ NativeCustomNames = {
 }
 
 Defaults: Dict[str, Any] = {
-    "client_identifier": None,
+    "Profile": None,
     "ja3_string": None,
     "fill_custom_with_chrome_defaults": True,
     **{Name: None for Name in CustomTlsOptions},
@@ -53,6 +54,7 @@ Defaults: Dict[str, Any] = {
     "timeout": 30.0,
     "follow_redirects": True,
     "max_redirects": 30,
+    "retry": 0,
     "proxy": None,
     "verify": True,
     "certificate_pinning": None,
@@ -144,24 +146,34 @@ def CheckTransport(Version: str, Proxy: Optional[str], Identifier: Optional[str]
         )
 
 
-def ApplyProfileAlias(Changes: Mapping[str, Any]) -> Dict[str, Any]:
-    Changes = dict(Changes)
-    Alias = Changes.pop("Profile", None)
-    if Alias is None:
-        return Changes
-    Resolved = ResolveProfile(str(Alias))
-    Given = Changes.get("client_identifier")
-    if Given and Given != Resolved:
+ProxyPattern = re.compile(
+    r"^(http|https|socks5|socks5h)://(?:[^:@/\s]+(?::[^@/\s]*)?@)?(\[[0-9A-Fa-f:.]+\]|[^:@/\s\[\]]+):(\d{1,5})/?$"
+)
+
+
+def CheckProxy(Proxy: Any) -> None:
+    """``scheme://[user:pass@]host:port`` with scheme http, https, socks5 or socks5h."""
+    if Proxy is None or Proxy == "":
+        return
+    Match = ProxyPattern.match(Proxy) if isinstance(Proxy, str) else None
+    if not Match or not 1 <= int(Match.group(3)) <= 65535:
         raise SessionConfigurationError(
-            f"Profile={Alias!r} and client_identifier={Given!r} disagree: pass only one of them"
+            f"proxy must look like socks5://user:pass@host:1080 or http://host:8080 "
+            f"(schemes: http, https, socks5, socks5h), got {Proxy!r}"
         )
-    Changes["client_identifier"] = Resolved
-    return Changes
+
+
+def CheckRetry(Retry: Any) -> int:
+    if isinstance(Retry, bool) or not isinstance(Retry, int) or Retry < 0:
+        raise SessionConfigurationError(f"retry must be a whole number >= 0, got {Retry!r}")
+    return Retry
 
 
 def Validate(Options: Dict[str, Any], Changes: Mapping[str, Any]) -> Dict[str, Any]:
     """Merge ``Changes`` into ``Options`` and return the validated result."""
-    Changes = ApplyProfileAlias(Changes)
+    Changes = dict(Changes)
+    if Changes.get("Profile") is not None:
+        Changes["Profile"] = ResolveProfile(str(Changes["Profile"]))
     Result = dict(Options)
     FromFlags = HttpVersionFromFlags(Changes)
     for Key, Value in Changes.items():
@@ -171,28 +183,28 @@ def Validate(Options: Dict[str, Any], Changes: Mapping[str, Any]) -> Dict[str, A
         Result["http_version"] = FromFlags
     Result["http_version"] = normalize_http_version(Result["http_version"])
 
-    if "ja3_string" in Changes and Changes["ja3_string"] and "client_identifier" not in Changes:
-        Result["client_identifier"] = None
-    if "client_identifier" in Changes and Changes["client_identifier"] and "ja3_string" not in Changes:
+    if "ja3_string" in Changes and Changes["ja3_string"] and "Profile" not in Changes:
+        Result["Profile"] = None
+    if "Profile" in Changes and Changes["Profile"] and "ja3_string" not in Changes:
         Result["ja3_string"] = None
-    Identifier, Ja3 = Result["client_identifier"], Result["ja3_string"]
+    Identifier, Ja3 = Result["Profile"], Result["ja3_string"]
     if Identifier and Ja3:
-        raise SessionConfigurationError("client_identifier and ja3_string are mutually exclusive")
+        raise SessionConfigurationError("Profile and ja3_string are mutually exclusive")
     CustomSet = [Name for Name in CustomTlsOptions if Result.get(Name) not in (None, [], {}, "", 0)]
     if CustomSet and not Ja3:
         raise SessionConfigurationError(f"{', '.join(CustomSet)} only apply to a custom client: pass ja3_string=...")
     if Ja3 and len(Ja3.split(",")) != 5:
         raise SessionConfigurationError("ja3_string must have 5 comma separated fields: version,ciphers,extensions,curves,points")
     if not Ja3:
-        Result["client_identifier"] = ValidateIdentifier(Identifier or DefaultProfile)
-        Identifier = Result["client_identifier"]
+        Result["Profile"] = ValidateIdentifier(Identifier or DefaultProfile)
+        Identifier = Result["Profile"]
 
-    ProfileChanged = "client_identifier" in Changes or "ja3_string" in Changes
+    ProfileChanged = "Profile" in Changes or "ja3_string" in Changes
     if ProfileChanged and "pseudo_header_order" not in Changes:
         Result["pseudo_header_order"] = None
     Pseudo = NormalizePseudo(Result["pseudo_header_order"])
     if not Ja3:
-        Expected = Native.profile_pseudo_header_order(Identifier)
+        Expected = Native.PseudoHeaderOrder(Identifier)
         if Pseudo and Expected and Pseudo != Expected:
             raise SessionConfigurationError(
                 f"{Identifier} sends pseudo headers as {ShortPseudo(Expected)}, got {ShortPseudo(Pseudo)}. "
@@ -210,7 +222,9 @@ def Validate(Options: Dict[str, Any], Changes: Mapping[str, Any]) -> Dict[str, A
     if Result["max_redirects"] is not None and Result["max_redirects"] < 0:
         raise SessionConfigurationError("max_redirects must be >= 0")
     TimeoutMs(Result["timeout"])
-    if any(Key in Changes for Key in ("http_version", "proxy", "client_identifier", "ja3_string", *LowLevelFlags)):
+    CheckProxy(Result["proxy"])
+    Result["retry"] = CheckRetry(Result["retry"])
+    if any(Key in Changes for Key in ("http_version", "proxy", "Profile", "ja3_string", *LowLevelFlags)):
         CheckTransport(Result["http_version"], Result["proxy"], Identifier, bool(Ja3))
     return Result
 
@@ -242,7 +256,7 @@ def ToNative(Options: Mapping[str, Any]) -> Dict[str, Any]:
             Custom["header_priority"] = PriorityParam(Options["header_priority"])
     Version = Options["http_version"]
     return {
-        "profile": "" if Custom else Options["client_identifier"],
+        "profile": "" if Custom else Options["Profile"],
         "custom": Custom,
         "http_version": "" if Version == "auto" else Version,
         "proxy": Options["proxy"] or "",

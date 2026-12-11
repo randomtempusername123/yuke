@@ -25,14 +25,13 @@ def request(
     allow_redirects: Optional[bool] = None,
     max_redirects: Optional[int] = None,
     proxy: Optional[str] = UNSET,
+    retry: Optional[int] = None,
     http_version: HttpVersionInput = None,
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
-    client_identifier: Optional[ClientIdentifiers] = None,
     Profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
-    proxies: Optional[Mapping[str, str]] = None,
     verify: bool = True,
 ) -> Response:
     """Send one request with a fresh :class:`Session` that is closed afterwards.
@@ -47,23 +46,20 @@ def request(
         timeout: Seconds; ``None`` = no timeout. Default: the session's.
         allow_redirects: Follow redirects. Default: the session's ``follow_redirects``.
         max_redirects: Redirect limit for this request.
-        proxy: Proxy for this request; ``None`` = direct. Default: the session's.
+        proxy: Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct.
+        retry: Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's.
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
-        proxies: requests-style ``{'https': ...}``.
         verify: Verify TLS certificates.
     """
     with Session(
-        client_identifier=client_identifier,
         Profile=Profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
-        proxies=proxies,
         verify=verify,
     ) as Client:
         return Client.request(
@@ -79,6 +75,7 @@ def request(
             allow_redirects=allow_redirects,
             max_redirects=max_redirects,
             proxy=proxy,
+            retry=retry,
             http_version=http_version,
             header_order=header_order,
             host_override=host_override,
@@ -95,14 +92,13 @@ def get(
     allow_redirects: Optional[bool] = None,
     max_redirects: Optional[int] = None,
     proxy: Optional[str] = UNSET,
+    retry: Optional[int] = None,
     http_version: HttpVersionInput = None,
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
-    client_identifier: Optional[ClientIdentifiers] = None,
     Profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
-    proxies: Optional[Mapping[str, str]] = None,
     verify: bool = True,
 ) -> Response:
     """GET request with a one-off :class:`Session`.
@@ -114,15 +110,14 @@ def get(
         timeout: Seconds; ``None`` = no timeout. Default: the session's.
         allow_redirects: Follow redirects. Default: the session's ``follow_redirects``.
         max_redirects: Redirect limit for this request.
-        proxy: Proxy for this request; ``None`` = direct. Default: the session's.
+        proxy: Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct.
+        retry: Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's.
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
-        proxies: requests-style ``{'https': ...}``.
         verify: Verify TLS certificates.
     """
     return request(
@@ -135,14 +130,13 @@ def get(
         allow_redirects=allow_redirects,
         max_redirects=max_redirects,
         proxy=proxy,
+        retry=retry,
         http_version=http_version,
         header_order=header_order,
         host_override=host_override,
-        client_identifier=client_identifier,
         Profile=Profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
-        proxies=proxies,
         verify=verify,
     )
 
@@ -157,14 +151,13 @@ def head(
     allow_redirects: bool = False,
     max_redirects: Optional[int] = None,
     proxy: Optional[str] = UNSET,
+    retry: Optional[int] = None,
     http_version: HttpVersionInput = None,
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
-    client_identifier: Optional[ClientIdentifiers] = None,
     Profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
-    proxies: Optional[Mapping[str, str]] = None,
     verify: bool = True,
 ) -> Response:
     """HEAD request with a one-off :class:`Session`.
@@ -176,15 +169,14 @@ def head(
         timeout: Seconds; ``None`` = no timeout. Default: the session's.
         allow_redirects: Follow redirects. Default: the session's ``follow_redirects``.
         max_redirects: Redirect limit for this request.
-        proxy: Proxy for this request; ``None`` = direct. Default: the session's.
+        proxy: Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct.
+        retry: Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's.
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
-        proxies: requests-style ``{'https': ...}``.
         verify: Verify TLS certificates.
     """
     return request(
@@ -197,14 +189,13 @@ def head(
         allow_redirects=allow_redirects,
         max_redirects=max_redirects,
         proxy=proxy,
+        retry=retry,
         http_version=http_version,
         header_order=header_order,
         host_override=host_override,
-        client_identifier=client_identifier,
         Profile=Profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
-        proxies=proxies,
         verify=verify,
     )
 
@@ -219,14 +210,13 @@ def options(
     allow_redirects: Optional[bool] = None,
     max_redirects: Optional[int] = None,
     proxy: Optional[str] = UNSET,
+    retry: Optional[int] = None,
     http_version: HttpVersionInput = None,
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
-    client_identifier: Optional[ClientIdentifiers] = None,
     Profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
-    proxies: Optional[Mapping[str, str]] = None,
     verify: bool = True,
 ) -> Response:
     """OPTIONS request with a one-off :class:`Session`.
@@ -238,15 +228,14 @@ def options(
         timeout: Seconds; ``None`` = no timeout. Default: the session's.
         allow_redirects: Follow redirects. Default: the session's ``follow_redirects``.
         max_redirects: Redirect limit for this request.
-        proxy: Proxy for this request; ``None`` = direct. Default: the session's.
+        proxy: Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct.
+        retry: Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's.
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
-        proxies: requests-style ``{'https': ...}``.
         verify: Verify TLS certificates.
     """
     return request(
@@ -259,14 +248,13 @@ def options(
         allow_redirects=allow_redirects,
         max_redirects=max_redirects,
         proxy=proxy,
+        retry=retry,
         http_version=http_version,
         header_order=header_order,
         host_override=host_override,
-        client_identifier=client_identifier,
         Profile=Profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
-        proxies=proxies,
         verify=verify,
     )
 
@@ -281,14 +269,13 @@ def delete(
     allow_redirects: Optional[bool] = None,
     max_redirects: Optional[int] = None,
     proxy: Optional[str] = UNSET,
+    retry: Optional[int] = None,
     http_version: HttpVersionInput = None,
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
-    client_identifier: Optional[ClientIdentifiers] = None,
     Profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
-    proxies: Optional[Mapping[str, str]] = None,
     verify: bool = True,
 ) -> Response:
     """DELETE request with a one-off :class:`Session`.
@@ -300,15 +287,14 @@ def delete(
         timeout: Seconds; ``None`` = no timeout. Default: the session's.
         allow_redirects: Follow redirects. Default: the session's ``follow_redirects``.
         max_redirects: Redirect limit for this request.
-        proxy: Proxy for this request; ``None`` = direct. Default: the session's.
+        proxy: Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct.
+        retry: Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's.
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
-        proxies: requests-style ``{'https': ...}``.
         verify: Verify TLS certificates.
     """
     return request(
@@ -321,14 +307,13 @@ def delete(
         allow_redirects=allow_redirects,
         max_redirects=max_redirects,
         proxy=proxy,
+        retry=retry,
         http_version=http_version,
         header_order=header_order,
         host_override=host_override,
-        client_identifier=client_identifier,
         Profile=Profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
-        proxies=proxies,
         verify=verify,
     )
 
@@ -346,14 +331,13 @@ def post(
     allow_redirects: Optional[bool] = None,
     max_redirects: Optional[int] = None,
     proxy: Optional[str] = UNSET,
+    retry: Optional[int] = None,
     http_version: HttpVersionInput = None,
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
-    client_identifier: Optional[ClientIdentifiers] = None,
     Profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
-    proxies: Optional[Mapping[str, str]] = None,
     verify: bool = True,
 ) -> Response:
     """POST request with a one-off :class:`Session`.
@@ -368,15 +352,14 @@ def post(
         timeout: Seconds; ``None`` = no timeout. Default: the session's.
         allow_redirects: Follow redirects. Default: the session's ``follow_redirects``.
         max_redirects: Redirect limit for this request.
-        proxy: Proxy for this request; ``None`` = direct. Default: the session's.
+        proxy: Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct.
+        retry: Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's.
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
-        proxies: requests-style ``{'https': ...}``.
         verify: Verify TLS certificates.
     """
     return request(
@@ -392,14 +375,13 @@ def post(
         allow_redirects=allow_redirects,
         max_redirects=max_redirects,
         proxy=proxy,
+        retry=retry,
         http_version=http_version,
         header_order=header_order,
         host_override=host_override,
-        client_identifier=client_identifier,
         Profile=Profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
-        proxies=proxies,
         verify=verify,
     )
 
@@ -417,14 +399,13 @@ def put(
     allow_redirects: Optional[bool] = None,
     max_redirects: Optional[int] = None,
     proxy: Optional[str] = UNSET,
+    retry: Optional[int] = None,
     http_version: HttpVersionInput = None,
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
-    client_identifier: Optional[ClientIdentifiers] = None,
     Profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
-    proxies: Optional[Mapping[str, str]] = None,
     verify: bool = True,
 ) -> Response:
     """PUT request with a one-off :class:`Session`.
@@ -439,15 +420,14 @@ def put(
         timeout: Seconds; ``None`` = no timeout. Default: the session's.
         allow_redirects: Follow redirects. Default: the session's ``follow_redirects``.
         max_redirects: Redirect limit for this request.
-        proxy: Proxy for this request; ``None`` = direct. Default: the session's.
+        proxy: Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct.
+        retry: Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's.
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
-        proxies: requests-style ``{'https': ...}``.
         verify: Verify TLS certificates.
     """
     return request(
@@ -463,14 +443,13 @@ def put(
         allow_redirects=allow_redirects,
         max_redirects=max_redirects,
         proxy=proxy,
+        retry=retry,
         http_version=http_version,
         header_order=header_order,
         host_override=host_override,
-        client_identifier=client_identifier,
         Profile=Profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
-        proxies=proxies,
         verify=verify,
     )
 
@@ -488,14 +467,13 @@ def patch(
     allow_redirects: Optional[bool] = None,
     max_redirects: Optional[int] = None,
     proxy: Optional[str] = UNSET,
+    retry: Optional[int] = None,
     http_version: HttpVersionInput = None,
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
-    client_identifier: Optional[ClientIdentifiers] = None,
     Profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
-    proxies: Optional[Mapping[str, str]] = None,
     verify: bool = True,
 ) -> Response:
     """PATCH request with a one-off :class:`Session`.
@@ -510,15 +488,14 @@ def patch(
         timeout: Seconds; ``None`` = no timeout. Default: the session's.
         allow_redirects: Follow redirects. Default: the session's ``follow_redirects``.
         max_redirects: Redirect limit for this request.
-        proxy: Proxy for this request; ``None`` = direct. Default: the session's.
+        proxy: Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct.
+        retry: Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's.
         http_version: HTTP version for this request only.
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
-        client_identifier: The profile as a tls-client name (``"chrome_154"``); usually you pass ``Profile=`` instead.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
-        proxies: requests-style ``{'https': ...}``.
         verify: Verify TLS certificates.
     """
     return request(
@@ -534,14 +511,13 @@ def patch(
         allow_redirects=allow_redirects,
         max_redirects=max_redirects,
         proxy=proxy,
+        retry=retry,
         http_version=http_version,
         header_order=header_order,
         host_override=host_override,
-        client_identifier=client_identifier,
         Profile=Profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
-        proxies=proxies,
         verify=verify,
     )
 # --- END GENERATED

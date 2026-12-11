@@ -7,7 +7,7 @@ from urllib.parse import quote
 import pytest
 
 import yuke
-from conftest import RequiresNative, RequiresTlsClient
+from conftest import RequiresNative, RequiresFullBuild
 
 pytestmark = RequiresNative
 
@@ -74,7 +74,7 @@ def TestCompression(Httpbin):
         assert S.get(f"{Httpbin}/deflate").json()["deflated"]
 
 
-@RequiresTlsClient
+@RequiresFullBuild
 def TestBrotli(Httpbin):
     with yuke.Session() as S:
         assert S.get(f"{Httpbin}/brotli").json()["brotli"]

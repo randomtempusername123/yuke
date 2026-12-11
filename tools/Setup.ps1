@@ -1,5 +1,5 @@
-$ErrorActionPreference = "Continue"
-$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+﻿$ErrorActionPreference = "Continue"
+$Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $Root
 $LogFile = Join-Path $Root "Setup.log"
 $ResultFile = Join-Path $Root "Setup.Result.json"
@@ -65,8 +65,14 @@ $Obsolete = @(
     "go\backend_tls.go", "go\backend_std.go",
     "yuke\_native.py", "yuke\_config.py", "yuke\_body.py",
     "tests\test_unit.py", "tests\test_integration.py",
-    "tools\gen_methods.py", "tools\gen_profiles.py"
+    "tools\gen_methods.py", "tools\gen_profiles.py",
+    "build.py", "Setup.bat", "Setup.ps1", "Setup.log", "Setup.Result.json", "LICENSE-TLS-CLIENT",
+    "TryCookies.py", "examples\TryCookies.py", "ci\DocsSite.yml", "ci\mkdocs.yml", "mkdocs.yml"
 )
+foreach ($Folder in "examples", "docs", "ci") {
+    $Target = Join-Path $Root $Folder
+    if ((Test-Path $Target) -and -not (Get-ChildItem $Target -Recurse -File)) { Remove-Item $Target -Recurse -Force; Write-Host "removed $Folder" }
+}
 foreach ($Item in $Obsolete) {
     $Target = Join-Path $Root $Item
     if (Test-Path $Target) { Remove-Item $Target -Force; Write-Host "removed $Item" }
@@ -93,7 +99,7 @@ foreach ($Tool in "python", "go", "gcc") {
 }
 
 if ($Results["tool python"] -eq 0 -and $Results["tool go"] -eq 0 -and $Results["tool gcc"] -eq 0) {
-    RunStep "build native library" "python build.py lib"
+    RunStep "build native library" "python tools\build.py lib"
     if ($Results["build native library"] -eq 0) {
         RunStep "generate profiles" "python tools\GenProfiles.py"
         RunStep "go tests" "go test ./..." (Join-Path $Root "go")

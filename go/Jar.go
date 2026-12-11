@@ -107,10 +107,10 @@ func (J *CookieJar) SetFromResponse(U *url.URL, Lines []string) {
 		return
 	}
 	Host := strings.ToLower(U.Hostname())
-	Moment := Now()
 	J.Mu.Lock()
 	defer J.Mu.Unlock()
 	for _, Line := range Lines {
+		Moment := Now()
 		C, Err := http.ParseSetCookie(Line)
 		if Err != nil || C.Name == "" {
 			continue
@@ -136,7 +136,7 @@ func (J *CookieJar) SetFromResponse(U *url.URL, Lines []string) {
 			Secure: C.Secure, HTTPOnly: C.HttpOnly, SameSite: SameSiteName(C.SameSite),
 		}
 		if C.MaxAge > 0 {
-			Stored.Expires = Moment.Add(time.Duration(C.MaxAge) * time.Second)
+			Stored.Expires = Moment.Add(time.Duration(C.MaxAge) * time.Second).Truncate(time.Microsecond)
 		} else if !C.Expires.IsZero() {
 			Stored.Expires = C.Expires
 		}
@@ -268,8 +268,7 @@ func (J *CookieJar) Import(DefaultURL *url.URL, Specs []CookieSpec) error {
 			C.Path = "/"
 		}
 		if !S.Session && S.ExpirationDate > 0 {
-			Seconds := int64(S.ExpirationDate)
-			C.Expires = time.Unix(Seconds, int64((S.ExpirationDate-float64(Seconds))*1e9))
+			C.Expires = time.UnixMicro(int64(S.ExpirationDate*1e6 + 0.5))
 			if !C.Expires.After(Moment) {
 				delete(J.Cookies, CookieKey{C.Name, C.Domain, C.Path})
 				continue
@@ -342,7 +341,7 @@ func (C *StoredCookie) Spec() CookieSpec {
 		S.Domain = "." + C.Domain
 	}
 	if !C.Expires.IsZero() {
-		S.ExpirationDate = float64(C.Expires.UnixNano()) / 1e9
+		S.ExpirationDate = float64(C.Expires.UnixMicro()) / 1e6
 	}
 	return S
 }

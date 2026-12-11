@@ -1,5 +1,5 @@
-The native library shipped in yuke wheels (yuke/bin) is built from
-github.com/bogdanfinn/tls-client, distributed under the following license.
+Third-party notices for the native library shipped in yuke wheels (yuke/bin).
+It includes code from github.com/bogdanfinn/tls-client under this license:
 
 BSD 3-Clause License
 

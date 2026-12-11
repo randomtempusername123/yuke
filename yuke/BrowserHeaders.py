@@ -5,6 +5,9 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Tuple
 
+from . import Native
+from .profiles import ResolveProfile
+
 HeaderList = List[Tuple[str, str]]
 
 ChromeAccept = (
@@ -125,14 +128,14 @@ def ProfileVersion(Name: str) -> str:
     return Match.group(1).replace("_", ".") if Match else ""
 
 
-def default_headers(client_identifier: str) -> List[Tuple[str, str]]:
+def default_headers(profile: str) -> List[Tuple[str, str]]:
     """Default headers (and their order) for a built-in profile: what the
     browser sends when it opens a page. Unknown names get Chrome's headers.
 
     >>> dict(default_headers("firefox_148"))["user-agent"]
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:148.0) Gecko/20100101 Firefox/148.0'
     """
-    Name = client_identifier.lower().replace("_psk", "").replace("_pq", "")
+    Name = ResolveProfile(profile).lower().replace("_psk", "").replace("_pq", "")
     Family = Name.split("_", 1)[0]
     Version = ProfileVersion(Name)
     Major = int(Version.split(".")[0]) if Version else 0
@@ -159,3 +162,8 @@ def default_headers(client_identifier: str) -> List[Tuple[str, str]]:
     if Family == "cloudscraper":
         return Chromium(120)
     return Chromium(154)
+
+
+def profile_pseudo_header_order(profile: str) -> List[str]:
+    """HTTP/2 pseudo header order a profile sends: ``profile_pseudo_header_order("Firefox")``."""
+    return Native.PseudoHeaderOrder(ResolveProfile(profile))

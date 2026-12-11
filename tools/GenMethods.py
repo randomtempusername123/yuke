@@ -11,7 +11,6 @@ from pathlib import Path
 Root = Path(__file__).resolve().parents[1]
 
 SessionOptions = [
-    ("client_identifier", "Optional[ClientIdentifiers]", "None", "The profile as a tls-client name (``\"chrome_154\"``); usually you pass ``Profile=`` instead."),
     ("Profile", "Optional[ProfileChoice]", "None", "Browser profile by name: ``\"Chrome\"`` (newest), ``\"Firefox148\"``, ``\"SafariIos26_0\"``, ... Default: newest Chrome."),
     ("ja3_string", "Optional[str]", "None", "Custom client from a JA3 string instead of a profile."),
     ("fill_custom_with_chrome_defaults", "bool", "True", "Fill unset custom TLS fields with Chrome 154 values and restore GREASE."),
@@ -39,8 +38,8 @@ SessionOptions = [
     ("timeout", "TimeoutType", "30.0", "Seconds for the whole request including redirects; ``None`` = no timeout."),
     ("follow_redirects", "bool", "True", "Follow 3xx responses."),
     ("max_redirects", "int", "30", "Redirect limit (``TooManyRedirects`` when exceeded)."),
-    ("proxy", "Optional[str]", "None", "``http://user:pass@host:port`` or ``socks5://...``."),
-    ("proxies", "Optional[Mapping[str, str]]", "None", "requests-style ``{'https': ...}``."),
+    ("proxy", "Optional[str]", "None", "``socks5://user:pass@host:1080``, ``http://host:8080`` (http, https, socks5, socks5h)."),
+    ("retry", "int", "0", "Retry this many extra times after Timeout, ConnectionError, ProxyError or TLSError."),
     ("verify", "bool", "True", "Verify TLS certificates."),
     ("certificate_pinning", "Optional[Mapping[str, Sequence[str]]]", "None", "``{host: [base64 SPKI sha256]}``; ``*.host`` covers subdomains."),
     ("http_version", "HttpVersionInput", '"auto"', "``'auto'``, ``'1.1'``, ``'2'`` or ``'3'`` (also 1/'h1', 2/'h2', 3/'h3'/'quic')."),
@@ -62,7 +61,8 @@ RequestParams = [
     ("timeout", "TimeoutType", "UNSET", "Seconds; ``None`` = no timeout. Default: the session's."),
     ("allow_redirects", "Optional[bool]", "None", "Follow redirects. Default: the session's ``follow_redirects``."),
     ("max_redirects", "Optional[int]", "None", "Redirect limit for this request."),
-    ("proxy", "Optional[str]", "UNSET", "Proxy for this request; ``None`` = direct. Default: the session's."),
+    ("proxy", "Optional[str]", "UNSET", "Proxy for this request, e.g. ``socks5://user:pass@host:1080``; ``None`` = direct."),
+    ("retry", "Optional[int]", "None", "Extra attempts after Timeout / ConnectionError / ProxyError / TLSError. Default: the session's."),
     ("http_version", "HttpVersionInput", "None", "HTTP version for this request only."),
     ("header_order", "Optional[Sequence[str]]", "None", "Header order for this request."),
     ("host_override", "Optional[str]", "None", "Host header to send instead of the URL host."),
@@ -72,7 +72,7 @@ BodyParams = [
     ("json", "Any", "None", "Body serialized as compact JSON."),
     ("files", "FilesType", "None", "Multipart files: ``{'f': (name, content, type)}`` or a list of pairs."),
 ]
-ApiSessionOptions = ["client_identifier", "Profile", "ja3_string", "verify", "proxies", "use_profile_headers"]
+ApiSessionOptions = ["Profile", "ja3_string", "verify", "use_profile_headers"]
 Methods = [("get", False), ("head", False), ("options", False), ("delete", False), ("post", True), ("put", True), ("patch", True)]
 
 
@@ -179,7 +179,7 @@ def SessionInit(IsAsync):
     Params = SessionOptions + ([("max_workers", "Optional[int]", "None", "Resize the shared thread pool of every AsyncSession.")] if IsAsync else [])
     Head = f'''    def __init__(
         self,
-        client_identifier: Optional[ClientIdentifiers] = None,
+        Profile: Optional[ProfileChoice] = None,
         *,
 {Signature(Params[1:], 8)}
     ) -> None:

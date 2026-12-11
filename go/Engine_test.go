@@ -162,3 +162,43 @@ func TestLocalAddress(T *testing.T) {
 		T.Fatal("want error")
 	}
 }
+
+func TestJarExpiryPerCookieMicroseconds(T *testing.T) {
+	J := NewCookieJar()
+	Tick := time.Date(2026, 12, 11, 12, 0, 0, 123456789, time.UTC)
+	defer func() { Now = time.Now }()
+	Now = func() time.Time {
+		Tick = Tick.Add(1357 * time.Nanosecond)
+		return Tick
+	}
+	J.SetFromResponse(MustUrl("https://www.example.com/"), []string{
+		"a=1; Max-Age=31536000; Path=/", "b=2; Max-Age=31536000; Path=/", "c=3; Max-Age=86400; Path=/",
+	})
+	Seen := map[float64]bool{}
+	for _, Item := range Specs(J.All()) {
+		if Seen[Item.ExpirationDate] {
+			T.Fatalf("two cookies share expirationDate %v", Item.ExpirationDate)
+		}
+		Seen[Item.ExpirationDate] = true
+		Micro := Item.ExpirationDate * 1e6
+		if Micro != float64(int64(Micro+0.5)) {
+			T.Fatalf("expirationDate %v has more than microsecond precision", Item.ExpirationDate)
+		}
+	}
+}
+
+func TestJarImportKeepsBrowserExpiry(T *testing.T) {
+	J := NewCookieJar()
+	Values := []float64{1828538293.57016, 1828538293.333039, 1831188993.92633}
+	for I, Value := range Values {
+		Name := string(rune('a' + I))
+		if Err := J.Import(nil, []CookieSpec{{Name: Name, Value: "1", Domain: ".example.com", Path: "/", ExpirationDate: Value}}); Err != nil {
+			T.Fatal(Err)
+		}
+	}
+	for I, Item := range Specs(J.All()) {
+		if Item.ExpirationDate != Values[I] {
+			T.Fatalf("expirationDate changed on round trip: %v -> %v", Values[I], Item.ExpirationDate)
+		}
+	}
+}

@@ -1,11 +1,10 @@
-"""yuke: a requests-style HTTP client with real browser TLS, HTTP/2 and HTTP/3
-fingerprints, powered by bogdanfinn/tls-client."""
+"""yuke: a requests-style HTTP client with real browser TLS, HTTP/2 and HTTP/3 fingerprints."""
 
 from . import profiles
 from .Body import chrome_boundary, encode_multipart
-from .BrowserHeaders import default_headers
+from .BrowserHeaders import default_headers, profile_pseudo_header_order
 from .Config import HttpVersion, normalize_http_version
-from .Native import available_profiles, default_profile, library_path, profile_pseudo_header_order
+from .Native import available_profiles, default_profile, library_path
 from .Native import version as native_version
 from .aio import AsyncSession
 from .api import delete, get, head, options, patch, post, put, request
@@ -39,7 +38,7 @@ from .profiles import (
 )
 from .sessions import UNSET, Session
 
-__version__ = "0.3.2"
+__version__ = "0.4.0"
 
 __all__ = [
     "Session", "AsyncSession", "Response", "Headers", "CaseInsensitiveDict", "CookieJar",
