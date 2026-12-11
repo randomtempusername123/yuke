@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest,   target: windows-amd64, plat: win_amd64 }
-          - { os: macos-15,         target: darwin-arm64,  plat: macosx_11_0_arm64 }
+          - { os: macos-15-intel,   target: darwin-arm64,  plat: macosx_11_0_arm64, cross: true }
           - { os: macos-15-intel,   target: darwin-amd64,  plat: macosx_11_0_x86_64 }
           - { os: ubuntu-latest,    target: linux-amd64,   plat: manylinux_2_28_x86_64,  image: quay.io/pypa/manylinux_2_28_x86_64,  goarch: amd64 }
           - { os: ubuntu-24.04-arm, target: linux-arm64,   plat: manylinux_2_28_aarch64, image: quay.io/pypa/manylinux_2_28_aarch64, goarch: arm64 }
@@ -55,19 +55,22 @@ jobs:
           test "v$Version" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != pyproject version $Version"; exit 1; }
 
       - name: Native library
-        run: python build.py lib --target ${{ matrix.target }}
+        run: python tools/build.py lib --target ${{ matrix.target }}
 
       - name: Go tests
+        if: ${{ !matrix.cross }}
         working-directory: go
         run: go test ./...
 
       - name: Python tests
+        if: ${{ !matrix.cross }}
         shell: bash
         run: |
           python -m pip install -q -e ".[test]"
           python -m pytest -q tests/TestUnit.py
 
       - name: Network tests
+        if: ${{ !matrix.cross }}
         continue-on-error: true
         shell: bash
         run: python -m pytest -q -rs tests/TestHttpbin.py tests/TestFingerprint.py
@@ -76,7 +79,11 @@ jobs:
         shell: bash
         run: |
           rm -rf dist build
-          python build.py wheel
+          python tools/build.py wheel
+
+      - name: Check cross-compiled library
+        if: matrix.cross
+        run: file yuke/bin/yuke-${{ matrix.target }}.dylib | grep -q arm64
 
       - name: Check manylinux tag
         if: matrix.image
