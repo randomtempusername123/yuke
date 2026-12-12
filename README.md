@@ -71,6 +71,7 @@ with yuke.Session(
 | `timeout` | `30.0` | Seconds for the whole request incl. redirects; `None` = none |
 | `follow_redirects` | `True` | Follow 3xx |
 | `max_redirects` | `30` | Limit; exceeding it raises `TooManyRedirects` |
+| `redirect_referer` | `True` | Send `Referer` on redirects like a browser: full URL within a site, origin only across sites |
 | `retry` | `0` | Extra attempts after `Timeout`, `ConnectionError`, `ProxyError` or `TLSError` — see [Retries](#retries) |
 | `proxy` | — | One proxy URL: `scheme://[user:pass@]host:port`, scheme `http`, `https`, `socks5` or `socks5h` |
 | `verify` | `True` | Verify TLS certificates |

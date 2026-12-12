@@ -72,10 +72,11 @@ type SessionConfig struct {
 	TimeoutMs       int  `json:"timeout_ms"`
 	FollowRedirects bool `json:"follow_redirects"`
 	MaxRedirects    int  `json:"max_redirects"`
+	RedirectReferer bool `json:"redirect_referer"`
 }
 
 func DefaultSessionConfig() SessionConfig {
-	return SessionConfig{TimeoutMs: 30000, FollowRedirects: true, MaxRedirects: 30}
+	return SessionConfig{TimeoutMs: 30000, FollowRedirects: true, MaxRedirects: 30, RedirectReferer: true}
 }
 
 func (T TransportConfig) Key() string {
@@ -296,6 +297,35 @@ func CookieSlot(Headers [][2]string) int {
 	return len(Headers)
 }
 
+// RefererFor is the Referer a browser sends when it moves from Previous to
+// Next (policy strict-origin-when-cross-origin): the full URL within one
+// origin, only the origin across origins, nothing from https to http.
+func RefererFor(Previous, Next *url.URL) string {
+	if Previous.Scheme == "https" && Next.Scheme != "https" {
+		return ""
+	}
+	if strings.EqualFold(Previous.Scheme, Next.Scheme) && strings.EqualFold(Previous.Host, Next.Host) {
+		Copy := *Previous
+		Copy.User, Copy.Fragment, Copy.RawFragment = nil, "", ""
+		return Copy.String()
+	}
+	return Previous.Scheme + "://" + Previous.Host + "/"
+}
+
+// SetReferer puts Referer where Chrome sends it: after sec-fetch-dest, before
+// accept-encoding (or before the cookie slot when there is no accept-encoding).
+func SetReferer(Headers [][2]string, Value string) [][2]string {
+	Headers = RemoveHeaders(Headers, "referer")
+	if Value == "" {
+		return Headers
+	}
+	Pos := HeaderIndex(Headers, "accept-encoding")
+	if Pos < 0 {
+		Pos = CookieSlot(Headers)
+	}
+	return append(Headers[:Pos], append([][2]string{{"Referer", Value}}, Headers[Pos:]...)...)
+}
+
 func IsRedirect(Status int) bool {
 	return Status == 301 || Status == 302 || Status == 303 || Status == 307 || Status == 308
 }
@@ -334,6 +364,7 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 	}
 
 	Headers := append([][2]string(nil), R.Headers...)
+	AutoReferer := Cfg.RedirectReferer && HeaderIndex(Headers, "referer") < 0
 	CookiePos := HeaderIndex(Headers, "cookie")
 	var Overrides [][2]string
 	for _, Kv := range Headers {
@@ -427,6 +458,12 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 		}
 		if Next.Fragment == "" && Current.Fragment != "" {
 			Next.Fragment = Current.Fragment
+		}
+		if AutoReferer {
+			Headers = SetReferer(Headers, RefererFor(Current, Next))
+			if CookiePos >= 0 && CookiePos < len(Headers) && strings.EqualFold(Headers[CookiePos][0], "referer") {
+				CookiePos++
+			}
 		}
 		Current = Next
 	}

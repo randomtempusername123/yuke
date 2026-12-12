@@ -126,6 +126,7 @@ def TestExplicitParameters(Cls):
     Init = inspect.signature(Cls.__init__).parameters
     assert "client_identifier" not in Init and "proxies" not in Init
     assert list(Init)[1] == "Profile" and Init["retry"].default == 0
+    assert Init["redirect_referer"].default is True
     assert {"Profile", "random_tls_extension_order", "force_http1", "disable_http3",
             "with_protocol_racing", "local_address", "ja3_string", "priority_frames"} <= set(Init)
     assert Init["random_tls_extension_order"].default is True

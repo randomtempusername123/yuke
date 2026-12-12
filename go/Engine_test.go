@@ -202,3 +202,34 @@ func TestJarImportKeepsBrowserExpiry(T *testing.T) {
 		}
 	}
 }
+
+func TestRefererFor(T *testing.T) {
+	Cases := [][3]string{
+		{"https://etsy.com/", "https://www.etsy.com/", "https://etsy.com/"},
+		{"https://example.com/a/b?q=1#x", "https://example.com/c", "https://example.com/a/b?q=1"},
+		{"https://u:p@example.com/a", "https://example.com/c", "https://example.com/a"},
+		{"https://example.com/a", "https://other.org/", "https://example.com/"},
+		{"https://example.com/a", "http://example.com/", ""},
+		{"http://example.com/a", "https://example.com/", "http://example.com/"},
+	}
+	for _, C := range Cases {
+		if Got := RefererFor(MustUrl(C[0]), MustUrl(C[1])); Got != C[2] {
+			T.Fatalf("RefererFor(%s, %s) = %q, want %q", C[0], C[1], Got, C[2])
+		}
+	}
+}
+
+func TestSetRefererChromeSlot(T *testing.T) {
+	Headers := [][2]string{{"user-agent", "x"}, {"sec-fetch-dest", "document"}, {"accept-encoding", "gzip"}, {"priority", "u=0, i"}}
+	Got := SetReferer(Headers, "https://etsy.com/")
+	if Got[2][0] != "Referer" || Got[3][0] != "accept-encoding" {
+		T.Fatalf("Referer in the wrong place: %v", Got)
+	}
+	Got = SetReferer(Got, "https://www.etsy.com/")
+	if len(Got) != 5 || Got[2][1] != "https://www.etsy.com/" {
+		T.Fatalf("Referer not replaced: %v", Got)
+	}
+	if Got = SetReferer(Got, ""); HeaderIndex(Got, "referer") >= 0 {
+		T.Fatalf("empty Referer must remove it: %v", Got)
+	}
+}

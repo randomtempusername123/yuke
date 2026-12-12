@@ -343,7 +343,7 @@ func CustomProfile(C *CustomTls, Pseudo []string) (profiles.ClientProfile, error
 
 	Anchors := C.TrustAnchorsPayload
 	if Anchors == "" && Fill && Has("51764") {
-		Anchors = hex.EncodeToString(trust_anchors.ChromeShuffled())
+		Anchors = hex.EncodeToString(trust_anchors.ChromeSorted())
 	}
 	Delegated := C.DelegatedCredentials
 	if len(Delegated) == 0 && Fill && Has("34") {

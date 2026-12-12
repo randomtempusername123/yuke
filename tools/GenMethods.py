@@ -38,6 +38,7 @@ SessionOptions = [
     ("timeout", "TimeoutType", "30.0", "Seconds for the whole request including redirects; ``None`` = no timeout."),
     ("follow_redirects", "bool", "True", "Follow 3xx responses."),
     ("max_redirects", "int", "30", "Redirect limit (``TooManyRedirects`` when exceeded)."),
+    ("redirect_referer", "bool", "True", "On a redirect, send ``Referer`` with the previous URL (full URL within a site, only the origin across sites)."),
     ("proxy", "Optional[str]", "None", "``socks5://user:pass@host:1080``, ``http://host:8080`` (http, https, socks5, socks5h)."),
     ("retry", "int", "0", "Retry this many extra times after Timeout, ConnectionError, ProxyError or TLSError."),
     ("verify", "bool", "True", "Verify TLS certificates."),

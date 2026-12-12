@@ -104,6 +104,7 @@ class Session:
     timeout = Option()
     follow_redirects = Option()
     max_redirects = Option()
+    redirect_referer = Option()
     proxy = Option()
     verify = Option()
     certificate_pinning = Option()
@@ -149,6 +150,7 @@ class Session:
         timeout: TimeoutType = 30.0,
         follow_redirects: bool = True,
         max_redirects: int = 30,
+        redirect_referer: bool = True,
         proxy: Optional[str] = None,
         retry: int = 0,
         verify: bool = True,
@@ -193,6 +195,7 @@ class Session:
             timeout: Seconds for the whole request including redirects; ``None`` = no timeout.
             follow_redirects: Follow 3xx responses.
             max_redirects: Redirect limit (``TooManyRedirects`` when exceeded).
+            redirect_referer: On a redirect, send ``Referer`` with the previous URL (full URL within a site, only the origin across sites).
             proxy: ``socks5://user:pass@host:1080``, ``http://host:8080`` (http, https, socks5, socks5h).
             retry: Retry this many extra times after Timeout, ConnectionError, ProxyError or TLSError.
             verify: Verify TLS certificates.
@@ -236,6 +239,7 @@ class Session:
             timeout=timeout,
             follow_redirects=follow_redirects,
             max_redirects=max_redirects,
+            redirect_referer=redirect_referer,
             proxy=proxy,
             retry=retry,
             verify=verify,

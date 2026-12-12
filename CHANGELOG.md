@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- Redirects now send `Referer` like a browser (`redirect_referer=True`, on by default): the full previous
+  URL within one origin, only the origin across origins (`strict-origin-when-cross-origin`), nothing from
+  https to http. It goes where Chrome puts it, right before `accept-encoding`. A `referer` header you pass
+  yourself is kept. Some anti-bot setups block the hop after a redirect without it (for example
+  `example.com` → `www.example.com`). `Session(redirect_referer=False)` turns it off.
+- Custom clients (`ja3_string`) send the trust anchors extension sorted, as Chrome 154 and later do.
+
 ## 0.4.0
 
 Breaking changes:

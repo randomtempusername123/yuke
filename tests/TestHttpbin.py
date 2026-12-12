@@ -149,3 +149,17 @@ def TestModuleHelpers(Httpbin):
     assert yuke.get(f"{Httpbin}/get", params={"a": 1}).json()["args"] == {"a": "1"}
     assert yuke.post(f"{Httpbin}/post", json=[1]).json()["json"] == [1]
     assert yuke.delete(f"{Httpbin}/delete").ok
+
+
+@RequiresNative
+def TestRedirectReferer(Httpbin):
+    from urllib.parse import quote
+
+    Start = f"{Httpbin}/redirect-to?url={quote('/headers')}"
+    with yuke.Session() as S:
+        assert S.get(Start).json()["headers"]["Referer"] == Start
+        assert "Referer" not in S.get(f"{Httpbin}/headers").json()["headers"]
+        Own = S.get(Start, headers={"referer": "https://example.com/"}).json()["headers"]
+        assert Own["Referer"] == "https://example.com/"
+    with yuke.Session(redirect_referer=False) as S:
+        assert "Referer" not in S.get(Start).json()["headers"]

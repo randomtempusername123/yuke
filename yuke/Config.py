@@ -54,6 +54,7 @@ Defaults: Dict[str, Any] = {
     "timeout": 30.0,
     "follow_redirects": True,
     "max_redirects": 30,
+    "redirect_referer": True,
     "retry": 0,
     "proxy": None,
     "verify": True,
@@ -272,4 +273,5 @@ def ToNative(Options: Mapping[str, Any]) -> Dict[str, Any]:
         "timeout_ms": TimeoutMs(Options["timeout"]),
         "follow_redirects": Options["follow_redirects"],
         "max_redirects": 30 if Options["max_redirects"] is None else Options["max_redirects"],
+        "redirect_referer": bool(Options["redirect_referer"]),
     }
