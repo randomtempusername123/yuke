@@ -38,7 +38,7 @@ from .profiles import (
 )
 from .sessions import UNSET, Session
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"
 
 __all__ = [
     "Session", "AsyncSession", "Response", "Headers", "CaseInsensitiveDict", "CookieJar",

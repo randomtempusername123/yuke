@@ -338,3 +338,25 @@ def TestExportExpiryLikeBrowser(tmp_path):
     with yuke.Session(cookies=Source) as S:
         Exported = {Item["name"]: Item["expirationDate"] for Item in S.cookies.export()}
     assert [Exported[f"c{I}"] for I in range(3)] == Values
+
+
+@RequiresNative
+def TestJsonBodyHeaders():
+    def Sent(Payload):
+        return {Key.lower(): Value for Key, Value in Payload["headers"]}
+
+    with yuke.Session() as S:
+        Json = Sent(S.build_payload("POST", "http://x/", json={"a": 1}))
+        assert Json["accept"] == "application/json" and Json["content-type"] == "application/json"
+        Keys = [Key.lower() for Key, _ in S.build_payload("POST", "http://x/", json={})["headers"]]
+        assert Keys.index("accept") == Keys.index("user-agent") + 1
+        Form = Sent(S.build_payload("POST", "http://x/", data={"a": 1}))
+        assert Form["accept"].startswith("text/html") and Form["content-type"] == "application/x-www-form-urlencoded"
+        assert Sent(S.build_payload("GET", "http://x/"))["accept"].startswith("text/html")
+        Own = Sent(S.build_payload("POST", "http://x/", json={}, headers={"Accept": "*/*"}))
+        assert Own["accept"] == "*/*"
+        S.headers["accept"] = "application/vnd.api+json"
+        assert Sent(S.build_payload("POST", "http://x/", json={}))["accept"] == "application/vnd.api+json"
+    with yuke.Session(use_profile_headers=False) as S:
+        Json = Sent(S.build_payload("POST", "http://x/", json=[1]))
+        assert Json["accept"] == "application/json" and Json["content-type"] == "application/json"

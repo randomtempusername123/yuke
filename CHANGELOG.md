@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- `json=` sends `accept: application/json` next to `content-type: application/json`. The profile's page
+  `accept` (`text/html,...`) is swapped in its place; an `accept` you set for the request or changed on the
+  session is kept. Other bodies (`data=`, `files=`) and requests without a body keep the profile headers.
+
 ## 0.4.1
 
 - Redirects now send `Referer` like a browser (`redirect_referer=True`, on by default): the full previous

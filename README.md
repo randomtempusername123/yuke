@@ -115,12 +115,13 @@ s.request("PROPFIND", url)
 ```
 
 Every method spells out its parameters, so your IDE shows them and a typo is a `TypeError` immediately.
+`get`, `head`, `options` and `delete` take no body; for a body with another method use `s.request("GET", url, json=...)`.
 
 | Parameter | |
 |---|---|
 | `params` | Query string (dict or list of pairs) |
 | `data` | Form dict / pairs, `str`, `bytes` or a file object |
-| `json` | Serialized compactly as `application/json` |
+| `json` | Serialized compactly; sends `content-type: application/json` and `accept: application/json` (the profile's page `accept` is swapped, an `accept` you set yourself is kept) |
 | `files` | Multipart upload, see below |
 | `headers` | Merged into the session headers in your order; `None` removes one |
 | `cookies` | This request only; override jar cookies with the same name |

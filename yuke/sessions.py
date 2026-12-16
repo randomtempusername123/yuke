@@ -699,6 +699,10 @@ class Session:
             )
         Body, ContentType = EncodeBody(data, json, files)
         Merged = self.headers.merged(headers)
+        if json is not None and not any(Key.lower() == "accept" for Key, _ in Pairs(headers or {})):
+            ProfileAccept = next((Value for Key, Value in self.BaseHeaders() if Key.lower() == "accept"), None)
+            if Merged.get("accept") in (None, ProfileAccept):
+                Merged = Merged.merged({"accept": "application/json"})
         if ContentType and "content-type" not in Merged:
             Items = list(Merged.items())
             Index = next((I for I, (Key, _) in enumerate(Items) if Key.lower() == "user-agent"), len(Items))
