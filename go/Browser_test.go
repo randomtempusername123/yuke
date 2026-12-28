@@ -72,7 +72,7 @@ func TestFirefoxCookieAndRefererSlots(T *testing.T) {
 
 func TestWireName(T *testing.T) {
 	for Name, Want := range map[string]string{
-		"sec-ch-ua": "sec-ch-ua", "sec-fetch-mode": "Sec-Fetch-Mode", "te": "TE", "x-api-key": "X-Api-Key",
+		"sec-ch-ua": "sec-ch-ua", "dpr": "dpr", "sec-fetch-mode": "Sec-Fetch-Mode", "te": "TE", "x-api-key": "X-Api-Key",
 		"X-API-Key": "X-API-Key", "USER-AGENT": "User-Agent",
 	} {
 		if Got := WireName(Name); Got != Want {

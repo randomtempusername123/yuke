@@ -19,6 +19,8 @@ import (
 var SameHello = map[string]string{
 	"chrome_158":     "chrome_154",
 	"chrome_158_PSK": "chrome_154_PSK",
+	"chrome_159":     "chrome_154",
+	"chrome_159_PSK": "chrome_154_PSK",
 }
 
 const ExtTrustAnchors = 0xca34

@@ -62,7 +62,7 @@ func ProfileInfos() []ProfileInfo {
 }
 
 func DefaultProfileName() string {
-	for _, Name := range []string{"chrome_158", "chrome_154"} {
+	for _, Name := range []string{"chrome_159", "chrome_158", "chrome_154"} {
 		if _, Found := profiles.MappedTLSClients[Name]; Found {
 			return Name
 		}
@@ -83,7 +83,7 @@ func DefaultProfileName() string {
 
 // ChromeBase fills everything a custom JA3 client leaves unset.
 func ChromeBase() profiles.ClientProfile {
-	for _, Name := range []string{"chrome_158", "chrome_154", "chrome_152"} {
+	for _, Name := range []string{"chrome_159", "chrome_154", "chrome_152"} {
 		if P, Found := profiles.MappedTLSClients[Name]; Found {
 			return P
 		}

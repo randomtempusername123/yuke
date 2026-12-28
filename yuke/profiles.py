@@ -3,7 +3,7 @@
 Pick a profile by name: ``Session(Profile="Chrome")`` is always the newest
 Chrome of this build, ``Session(Profile="Chrome154")`` a fixed version. Your
 IDE completes the names (``ProfileNames``). The same names are constants on
-``Profile`` (``Profile.Chrome == "chrome_158"``), and the internal names
+``Profile`` (``Profile.Chrome == "chrome_159"``), and the internal names
 (``ClientIdentifiers``, e.g. ``"chrome_154"``) are accepted too.
 """
 
@@ -50,6 +50,8 @@ ClientIdentifiers = Literal[
     "chrome_154_PSK",
     "chrome_158",
     "chrome_158_PSK",
+    "chrome_159",
+    "chrome_159_PSK",
     "cloudscraper",
     "confirmed_android",
     "confirmed_ios",
@@ -142,6 +144,8 @@ ALL_IDENTIFIERS: Tuple[str, ...] = (
     "chrome_154_PSK",
     "chrome_158",
     "chrome_158_PSK",
+    "chrome_159",
+    "chrome_159_PSK",
     "cloudscraper",
     "confirmed_android",
     "confirmed_ios",
@@ -216,10 +220,10 @@ class Profile:
     >>> Profile.Firefox148               # "firefox_148"
     """
 
-    Chrome: ClientIdentifiers = "chrome_158"
-    """newest Chrome: chrome_158"""
-    ChromePsk: ClientIdentifiers = "chrome_158_PSK"
-    """newest Chrome with session resumption: chrome_158_PSK"""
+    Chrome: ClientIdentifiers = "chrome_159"
+    """newest Chrome: chrome_159"""
+    ChromePsk: ClientIdentifiers = "chrome_159_PSK"
+    """newest Chrome with session resumption: chrome_159_PSK"""
     Brave: ClientIdentifiers = "brave_146"
     """newest Brave: brave_146"""
     Firefox: ClientIdentifiers = "firefox_148"
@@ -271,6 +275,8 @@ class Profile:
     Chrome154Psk: ClientIdentifiers = "chrome_154_PSK"
     Chrome158: ClientIdentifiers = "chrome_158"
     Chrome158Psk: ClientIdentifiers = "chrome_158_PSK"
+    Chrome159: ClientIdentifiers = "chrome_159"
+    Chrome159Psk: ClientIdentifiers = "chrome_159_PSK"
     Cloudscraper: ClientIdentifiers = "cloudscraper"
     ConfirmedAndroid: ClientIdentifiers = "confirmed_android"
     ConfirmedIos: ClientIdentifiers = "confirmed_ios"
@@ -374,6 +380,8 @@ ProfileNames = Literal[
     "Chrome154Psk",
     "Chrome158",
     "Chrome158Psk",
+    "Chrome159",
+    "Chrome159Psk",
     "Cloudscraper",
     "ConfirmedAndroid",
     "ConfirmedIos",

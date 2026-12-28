@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+- Client hints: Chrome profiles remember `Accept-CH` per origin and send the requested hints (`sec-ch-ua-arch`,
+  `sec-ch-ua-full-version-list`, `dpr`, `rtt`, ...) in Chrome's order; `Critical-CH` repeats the request. Checked against
+  a live Chrome 159. New option `client_hints` (`True`, `False` or your own values).
+- New profiles `chrome_159` and `chrome_159_PSK` (TLS and HTTP/2 as Chrome 154, live capture). `Profile="Chrome"`,
+  `"ChromePsk"` and the default profile now mean Chrome 159.
+- `random_tls_extension_order` defaults to `"auto"`: Firefox and Safari profiles keep their browser's extension order,
+  all other profiles are shuffled as before. The default follows the profile when it is changed on a session.
+- README: full chapters on client hints, redirects and the TLS extension order.
+
 ## 0.5.1
 
 - `random_tls_extension_order` defaults to `True` again: extensions are shuffled for every profile. `None` keeps the

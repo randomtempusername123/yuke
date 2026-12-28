@@ -37,8 +37,9 @@ No Python dependencies. Fully typed.
 | [Session](#session) | [Profiles](#profiles) | [Cookies](#cookies) |
 | [Requests](#requests) | [Headers](#headers) | [Async](#async) |
 | [Response](#response) | [HTTP versions](#http-versions) | [Errors](#errors) |
-| [Changing settings](#changing-settings) | [Custom fingerprints](#custom-fingerprints) | [Utilities](#utilities) |
-| [Retries](#retries) | | [Building](#building-from-source) |
+| [Redirects](#redirects) | [Client hints](#client-hints) | [Utilities](#utilities) |
+| [Changing settings](#changing-settings) | [TLS extension order](#tls-extension-order) | [Building](#building-from-source) |
+| [Retries](#retries) | [Custom fingerprints](#custom-fingerprints) | |
 
 ---
 
@@ -75,6 +76,7 @@ with yuke.session(profile="Chrome", timeout=20) as s:   # identical
 | `timeout` | `30.0` | Seconds for the whole request incl. redirects; `None` = none |
 | `follow_redirects` | `True` | Follow 3xx |
 | `max_redirects` | `30` | Limit; exceeding it raises `TooManyRedirects` |
+| `client_hints` | `True` | Answer `Accept-CH` / `Critical-CH` like Chrome, see [Client hints](#client-hints); a mapping sets values, `False` turns it off |
 | `redirect_referer` | `False` | `True`: send the previous address as `Referer` on redirects (full URL within a site, origin only across sites). Chrome does not, but a few sites let such requests through more easily. A `referer` you pass yourself is kept on every redirect, like in Chrome |
 | `retry` | `0` | Extra attempts after `Timeout`, `ConnectionError`, `ProxyError` or `TLSError` — see [Retries](#retries) |
 | `proxy` | — | One proxy URL: `scheme://[user:pass@]host:port`, scheme `http`, `https`, `socks5` or `socks5h` |
@@ -82,7 +84,7 @@ with yuke.session(profile="Chrome", timeout=20) as s:   # identical
 | `certificate_pinning` | — | `{host: [base64 SPKI sha256]}`; `*.host` covers subdomains |
 | `http_version` | `"auto"` | `"auto"`, `"1.1"`, `"2"`, `"3"` — see [HTTP versions](#http-versions) |
 | `force_http1` / `disable_http3` / `with_protocol_racing` | `False` | Same as `http_version="1.1"` / `"2"` / `"3"` |
-| `random_tls_extension_order` | `True` | Shuffle TLS extensions per connection, as Chromium 110+ does. Firefox, Safari and OkHttp keep one order: use `None` (shuffle only where the profile's browser does) or `False` with those profiles |
+| `random_tls_extension_order` | `"auto"` | Shuffle TLS extensions per connection, as Chrome does. `"auto"`: on, except for Firefox and Safari profiles, which keep their browser's order. `None`: only where the profile's browser does it (Chromium 110+); `True` / `False` force it |
 | `pseudo_header_order` | profile | HTTP/2 pseudo header order, `"m,a,s,p"` |
 | `server_name_overwrite` | — | SNI to send instead of the URL host |
 | `local_address` | — | Local IP (or `IP:port`) to connect from |
@@ -149,8 +151,28 @@ files = [("meta", (None, '{"v": 1}', "application/json")),   # None filename = p
          ("photo", ("cat.jpg", open("cat.jpg", "rb")))]       # a list keeps the exact order
 ```
 
-**Redirects** behave like a browser: POST becomes GET on 301/302/303, body kept on 307/308,
-`Authorization` dropped when the host changes, cookies stored from every hop, `r.history` filled.
+Redirects are followed by default, see [Redirects](#redirects).
+
+---
+
+## Redirects
+
+| On a redirect | What happens |
+|---|---|
+| Method and body | 301 / 302 after a POST and every 303 become a GET without a body; 307 / 308 repeat method and body |
+| `Set-Cookie` | Stored from every hop and used on the next one |
+| `cookies=` / a `Cookie` header | Stay within the site (`example.com`, `www.example.com`); never sent to another site or from https to http |
+| `Authorization` | Dropped when the host changes |
+| `Referer` | None by default, like Chrome. A `referer` you set yourself is kept on every hop |
+| Client hints | Chrome profiles move the `sec-ch-*` block behind `sec-fetch-dest`, as Chrome does |
+
+`r.history` lists the redirect responses, `r.url` is the final address.
+
+```python
+r = s.get("https://example.com", allow_redirects=False)     # see the 3xx itself
+s = yuke.Session(max_redirects=5)                            # more raise TooManyRedirects
+s = yuke.Session(redirect_referer=True)                      # send the previous address as Referer
+```
 
 ---
 
@@ -190,11 +212,11 @@ Lower-case spellings work the same: `yuke.session(profile="chrome")`, `s.profile
 
 `Profile=` takes any name from the table below; your IDE completes it inside the quotes. Lower-case
 names work too (`Profile="chrome_154"`), and every name also exists as a constant if you prefer
-(`yuke.Profile.Chrome == "chrome_158"`).
+(`yuke.Profile.Chrome == "chrome_159"`).
 
 | Always the newest | Fixed versions |
 |---|---|
-| `"Chrome"`, `"ChromePsk"` | `"Chrome103"` … `"Chrome158"`, `"Chrome158Psk"`, `"Chrome116PskPq"` |
+| `"Chrome"`, `"ChromePsk"` | `"Chrome103"` … `"Chrome159"`, `"Chrome159Psk"`, `"Chrome116PskPq"` |
 | `"Firefox"` | `"Firefox102"` … `"Firefox148"`, `"Firefox147Psk"` |
 | `"Safari"`, `"SafariIos"`, `"SafariIpad"` | `"Safari15_6_1"`, `"Safari27_2"`, `"SafariIos15_5"` … `"SafariIos26_0"`, `"SafariIpad15_6"` |
 | `"Brave"`, `"Opera"`, `"OkHttp"` | `"Brave146"`, `"Opera89"` … `"Opera91"`, `"OkHttp4Android7"` … `"OkHttp4Android13"` |
@@ -204,8 +226,8 @@ names work too (`Profile="chrome_154"`), and every name also exists as a constan
 your fingerprint must not change between yuke releases.
 
 ```python
-yuke.find("chrome_15")     # ['chrome_150', 'chrome_150_PSK', 'chrome_152', 'chrome_152_PSK', 'chrome_154', 'chrome_154_PSK', 'chrome_158', 'chrome_158_PSK']
-yuke.ALL_IDENTIFIERS       # all 86 names
+yuke.find("chrome_15")     # ['chrome_150', 'chrome_150_PSK', 'chrome_152', 'chrome_152_PSK', 'chrome_154', 'chrome_154_PSK', 'chrome_158', 'chrome_158_PSK', 'chrome_159', 'chrome_159_PSK']
+yuke.ALL_IDENTIFIERS       # all 90 names
 yuke.default_headers("chrome_154")              # the profile's headers, in order
 yuke.profile_pseudo_header_order("firefox_148") # [':method', ':path', ':authority', ':scheme']
 ```
@@ -213,20 +235,20 @@ yuke.profile_pseudo_header_order("firefox_148") # [':method', ':path', ':authori
 A typo never silently falls back to another browser:
 
 ```text
-SessionConfigurationError: unknown Profile 'Chrom154'; did you mean: 'chrome_154', 'chrome_152', 'chrome_150'?;
-  newest built-in profiles: Profile="Chrome" ('chrome_158', default), ...
+SessionConfigurationError: unknown Profile 'Chrom154'; did you mean: 'chrome_154', 'chrome_159', 'chrome_158'?;
+  newest built-in profiles: Profile="Chrome" ('chrome_159', default), ...
 ```
 
 <details>
 <summary><b>What the default headers look like</b></summary>
 
 ```text
-sec-ch-ua: "Chromium";v="154", "Google Chrome";v="154", "Not A(Brand";v="99"
+sec-ch-ua: "Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"
 sec-ch-ua-mobile: ?0
 sec-ch-ua-platform: "Windows"
 upgrade-insecure-requests: 1
-user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36
-accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,...
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
 sec-fetch-site: none
 sec-fetch-mode: navigate
 sec-fetch-user: ?1
@@ -262,7 +284,9 @@ s.get(url, headers={"sec-fetch-user": None})             # drop a header
 s.get(url, header_order=["user-agent", "accept"])        # explicit order
 ```
 
-`Cookie` goes where browsers put it (before `priority`), `Content-Type` is added for `json` / `data` / `files`.
+`Host`, `Connection`, `Content-Length`, `Content-Type`, `Cookie` and `Referer` go where the profile's browser puts them
+(Chrome and Firefox differ). Over HTTP/1.1 names are spelled like in the browser (`User-Agent`, but `sec-ch-ua`); a name
+you write with capitals keeps your spelling. `priority` (Chrome) and `te` (Firefox) are sent over HTTP/2 and HTTP/3 only.
 
 ---
 
@@ -291,10 +315,103 @@ session, so parallel requests with different settings never share a connection.
 
 ---
 
+## Client hints
+
+`User-Agent` no longer tells much about Chrome: every Windows PC sends `Chrome/159.0.0.0` and `Windows NT 10.0`. The
+details moved to separate request headers, the *client hints*. Chrome always sends three of them; the rest only goes to
+sites that ask. yuke's Chrome profiles do the same, automatically.
+
+```text
+1.  you  -> site    sec-ch-ua, sec-ch-ua-mobile, sec-ch-ua-platform
+2.  site -> you     Accept-CH: Sec-CH-UA-Arch, Sec-CH-UA-Full-Version-List, DPR
+3.  you  -> site    dpr, sec-ch-ua, sec-ch-ua-mobile, sec-ch-ua-arch, sec-ch-ua-platform, sec-ch-ua-full-version-list
+```
+
+```python
+with yuke.Session() as s:                 # Chrome 159
+    s.get("https://www.google.com/")      # the answer asks for more hints
+    s.get("https://www.google.com/")      # this request carries them
+```
+
+**Rules**, all taken from a live Chrome 159 over HTTP/1.1 and HTTP/2:
+
+- A session remembers `Accept-CH` per origin (scheme, host **and** port). Other sites and subdomains do not get the hints.
+- A new `Accept-CH` replaces the list, an empty one clears it, an answer without the header changes nothing.
+- An `Accept-CH` on a redirect answer counts too.
+- It is honoured over `https` and on `localhost` / `127.0.0.1` only.
+- `Critical-CH` names hints the site needs right away. If one was not sent and is also listed in `Accept-CH`, the request is
+  repeated once with the hints. This applies to `GET` and `HEAD`; you only see the second answer.
+- Hints have a fixed place among the headers, which changes after a redirect and in a `Critical-CH` repeat. yuke follows it.
+
+The memory lives as long as the `Session`. One-off calls such as `yuke.get()` start without it.
+
+<details open>
+<summary><b>All hints and their values</b></summary>
+
+| Hint | Default value | Meaning |
+|---|---|---|
+| `sec-ch-ua-full-version-list`, `sec-ch-ua-full-version` | `159.0.8154.113` for Chrome 159 | Full browser version: the last stable build of the profile's version |
+| `sec-ch-ua-platform-version` | `"19.0.0"`, `"15.0.0"` before Chrome 142 | Windows release; 13 and above is Windows 11 |
+| `sec-ch-ua-arch`, `sec-ch-ua-bitness`, `sec-ch-ua-wow64` | `"x86"`, `"64"`, `?0` | 64-bit Intel / AMD processor |
+| `sec-ch-ua-model`, `sec-ch-ua-form-factors` | `""`, `"Desktop"` | Device model (phones only) and kind of device |
+| `dpr`, `sec-ch-dpr` | `1` | Screen scaling, 1.25 = 125 % |
+| `viewport-width`, `sec-ch-viewport-width`, `sec-ch-viewport-height` | `1920`, `1920`, `945` | Size of the page area |
+| `device-memory`, `sec-ch-device-memory` | `8` | Memory in GB |
+| `rtt`, `downlink`, `ect` | `50`, `10`, `4g` | Latency in ms, bandwidth in Mbit/s, kind of network |
+| `sec-ch-prefers-color-scheme` | `light` | `light` or `dark` |
+| `sec-ch-prefers-reduced-motion`, `sec-ch-prefers-reduced-transparency` | `no-preference` | Accessibility settings |
+
+The values describe one ordinary Windows 11 PC and stay the same for the whole session. Older profiles leave out hints
+their Chrome did not know yet.
+
+</details>
+
+**Your own values.** Pass a mapping; `None` leaves a hint out. Text values need their inner quotes, as on the wire:
+
+```python
+s = yuke.Session(client_hints={
+    "dpr": "1.25",
+    "viewport-width": "1536",
+    "sec-ch-ua-platform-version": '"15.0.0"',
+    "rtt": None,                               # never send it
+})
+
+s.client_hints = False                         # ignore Accept-CH from now on
+s.configure(client_hints=True)                 # back to the defaults
+```
+
+A hint you put into `headers` is always sent, whether the site asks or not, and keeps your value.
+
+**Keep the story consistent.** The version hints follow the `sec-ch-ua` that is really sent. If you change
+`sec-ch-ua-platform`, the Windows-only hints are left out until you supply matching ones.
+
+**Not covered:** Brave, Opera and `ja3_string` clients ignore `Accept-CH`. So do Firefox and Safari, but there the real
+browsers do too.
+
+---
+
+## TLS extension order
+
+Chrome 110 and later send their TLS extensions in a new order on every connection, so its JA3 changes each time while JA4
+stays the same. Firefox and Safari always use one order. A Firefox with a changing JA3 is easy to spot, and so is a
+Chrome with a constant one.
+
+| `random_tls_extension_order` | Chrome 110+ | Firefox, Safari | Older Chrome, OkHttp, apps |
+|---|---|---|---|
+| `"auto"` (default) | shuffled | browser's order | shuffled |
+| `None` | shuffled | browser's order | profile's order |
+| `True` | shuffled | shuffled | shuffled |
+| `False` | profile's order | profile's order | profile's order |
+
+`None` is the closest to the real client for every profile. The default follows the profile when you change `s.Profile`;
+a value you set yourself does not.
+
+---
+
 ## Custom fingerprints
 
 Build a client from a JA3 string instead of a profile. Everything JA3 cannot express is filled with
-**Chrome 158** values, and GREASE is restored automatically for Chromium JA3 strings printed without it — a
+**Chrome 159** values, and GREASE is restored automatically for Chromium JA3 strings printed without it — a
 bare Chrome JA3 produces the same JA4 and peetprint as the profile.
 
 ```python

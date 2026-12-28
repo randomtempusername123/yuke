@@ -132,19 +132,19 @@ def TestExplicitParameters(Cls):
     assert Init["redirect_referer"].default is False
     assert {"Profile", "random_tls_extension_order", "force_http1", "disable_http3",
             "with_protocol_racing", "local_address", "ja3_string", "priority_frames"} <= set(Init)
-    assert Init["random_tls_extension_order"].default is True
+    assert Init["random_tls_extension_order"].default == "auto"
 
 
 def TestProfilesTyping():
     Names = typing.get_args(yuke.ClientIdentifiers)
     assert len(Names) == len(yuke.ALL_IDENTIFIERS) >= 86
-    assert yuke.Profile.Chrome158 == "chrome_158" == yuke.Profile.Chrome == yuke.Profile.Default
+    assert yuke.Profile.Chrome159 == "chrome_159" == yuke.Profile.Chrome == yuke.Profile.Default
     assert yuke.Profile.Firefox == "firefox_148" and yuke.Profile.SafariIos == "safari_ios_26_0"
     assert yuke.Profile.Safari15_6_1 == "safari_15_6_1" and yuke.Profile.OkHttp4Android13 == "okhttp4_android_13"
     Constants = [Value for Key, Value in vars(yuke.Profile).items() if Key[:1].isupper()]
     assert set(Constants) == set(Names)
     assert yuke.find("chrome_15") == ["chrome_150", "chrome_150_PSK", "chrome_152", "chrome_152_PSK", "chrome_154", "chrome_154_PSK",
-                                     "chrome_158", "chrome_158_PSK"]
+                                     "chrome_158", "chrome_158_PSK", "chrome_159", "chrome_159_PSK"]
     assert all("safari_ios" in N for N in yuke.find("safari_ios"))
 
 
@@ -178,7 +178,7 @@ def TestInvalidOptions(Kwargs, Message):
 @RequiresNative
 def TestSessionDefaultsAndReconfigure():
     with yuke.Session() as S:
-        assert S.Profile == yuke.Profile.Default and S.random_tls_extension_order is True and S.retry == 0
+        assert S.Profile == yuke.Profile.Default and S.random_tls_extension_order == "auto" and S.retry == 0
         assert S.pseudo_header_order == [":method", ":authority", ":scheme", ":path"]
         assert list(S.headers)[0] == "sec-ch-ua"
         S.headers.update({"accept-language": "de-DE", "user-agent": "Custom"})
@@ -424,3 +424,41 @@ def TestContentTypePlace():
             Names = [K.lower() for K, _ in S.build_payload("POST", "https://example.com/", data={"a": 1})["headers"]]
         Index = Names.index("content-type")
         assert (Names[Index - 1], Names[Index + 1]) == (Before, After)
+
+
+@RequiresNative
+def TestExtensionOrderDefault():
+    from yuke import Config
+
+    def Sent(S):
+        return Config.ToNative(S.Options)["random_tls_extension_order"]
+
+    for Profile, Want in (("Chrome", True), ("OkHttp", True), ("Firefox", None), ("Safari", None), ("SafariIos", None)):
+        with yuke.Session(Profile=Profile) as S:
+            assert Sent(S) is Want, Profile
+    with yuke.Session(Profile="Chrome") as S:
+        S.Profile = "Firefox"  # the default follows the profile
+        assert Sent(S) is None
+        S.random_tls_extension_order = True  # an explicit value does not
+        assert Sent(S) is True
+    with pytest.raises(yuke.SessionConfigurationError):
+        yuke.Session(random_tls_extension_order="yes")
+
+
+@RequiresNative
+def TestClientHintValues():
+    def Hints(**Options):
+        with yuke.Session(**Options) as S:
+            return dict(S.build_payload("GET", "https://example.com/").get("client_hints", []))
+
+    Chrome = Hints(Profile="Chrome159")
+    assert Chrome["sec-ch-ua-full-version-list"] == '"Google Chrome";v="159.0.8154.113", "Not/A)Brand";v="8.0.0.0", "Chromium";v="159.0.8154.113"'
+    assert Chrome["sec-ch-ua-platform-version"] == '"19.0.0"' and Chrome["dpr"] == "1"
+    assert "sec-ch-ua-form-factors" not in Hints(Profile="Chrome120")
+    assert not Hints(Profile="Firefox") and not Hints(Profile="Safari") and not Hints(Profile="Chrome", client_hints=False)
+    Own = Hints(client_hints={"DPR": "1.25", "rtt": None})
+    assert Own["dpr"] == "1.25" and "rtt" not in Own and Own["ect"] == "4g"
+    Mac = Hints(headers={"sec-ch-ua-platform": '"macOS"'})  # no Windows details for another platform
+    assert "sec-ch-ua-platform-version" not in Mac and "sec-ch-ua-full-version-list" in Mac
+    with pytest.raises(TypeError):
+        yuke.Session(client_hints="yes")

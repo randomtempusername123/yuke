@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 from . import Config, Native
 from .Body import CookiesType, DataType, EncodeBody, FilesType, HeadersType, ParamsType, Pairs, PrepareUrl, ToStr
 from .BrowserHeaders import default_headers
+from .ClientHints import CheckSetting, ClientHintsType, ProfileHints
 from .Config import HttpVersionInput
 from .cookies import CookieJar, CookieSource
 from .exceptions import ConnectionError, Timeout
@@ -37,7 +38,7 @@ class Unset:
 
 UNSET: Any = Unset()
 
-PythonOnly = ("headers", "header_order", "use_profile_headers", "cookies")
+PythonOnly = ("headers", "header_order", "use_profile_headers", "cookies", "client_hints")
 
 
 class Option:
@@ -161,6 +162,7 @@ class Session:
         headers: HeadersType = None,
         header_order: Optional[Sequence[str]] = None,
         use_profile_headers: bool = True,
+        client_hints: ClientHintsType = True,
         cookies: Optional[CookieSource] = None,
         timeout: TimeoutType = 30.0,
         follow_redirects: bool = True,
@@ -174,7 +176,7 @@ class Session:
         force_http1: bool = False,
         disable_http3: bool = False,
         with_protocol_racing: bool = False,
-        random_tls_extension_order: Optional[bool] = True,
+        random_tls_extension_order: Union[bool, str, None] = "auto",
         disable_ipv6: bool = False,
         disable_ipv4: bool = False,
         disable_session_tickets: bool = False,
@@ -186,7 +188,7 @@ class Session:
             Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
             profile: Same as ``Profile`` (lower-case spelling).
             ja3_string: Custom client from a JA3 string instead of a profile.
-            fill_custom_with_chrome_defaults: Fill unset custom TLS fields with Chrome 154 values and restore GREASE.
+            fill_custom_with_chrome_defaults: Fill unset custom TLS fields with Chrome 159 values and restore GREASE.
             supported_signature_algorithms: Custom client: signature algorithms.
             supported_delegated_credentials_algorithms: Custom client: delegated credentials algorithms.
             supported_versions: Custom client: TLS versions, e.g. ``['GREASE', '1.3', '1.2']``.
@@ -207,6 +209,7 @@ class Session:
             headers: Headers for every request; merged into the profile's default headers in your order.
             header_order: Explicit header order; other headers follow.
             use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
+            client_hints: Answer ``Accept-CH`` / ``Critical-CH`` like Chrome. A mapping sets values (``{'dpr': '1.25'}``), False turns it off.
             cookies: Initial cookies: browser export, path, JSON, mapping or ``'a=1; b=2'``.
             timeout: Seconds for the whole request including redirects; ``None`` = no timeout.
             follow_redirects: Follow 3xx responses.
@@ -220,7 +223,7 @@ class Session:
             force_http1: Low-level: same as ``http_version='1.1'``.
             disable_http3: Low-level: same as ``http_version='2'``.
             with_protocol_racing: Low-level: same as ``http_version='3'``.
-            random_tls_extension_order: Shuffle TLS extensions per connection; None: only where the browser does (Chromium 110+).
+            random_tls_extension_order: Shuffle TLS extensions per connection. ``'auto'``: yes, except Firefox and Safari, which keep their own order; None: only where the browser does (Chromium 110+).
             disable_ipv6: Connect over IPv4 only.
             disable_ipv4: Connect over IPv6 only.
             disable_session_tickets: Do not resume TLS sessions.
@@ -252,6 +255,7 @@ class Session:
             headers=headers,
             header_order=header_order,
             use_profile_headers=use_profile_headers,
+            client_hints=client_hints,
             cookies=cookies,
             timeout=timeout,
             follow_redirects=follow_redirects,
@@ -587,6 +591,7 @@ class Session:
         Local = {Key: Arguments.pop(Key) for Key in PythonOnly}
         Changes = {Key: Value for Key, Value in Arguments.items() if Value != Config.Defaults.get(Key, False)}
         self.Options: Dict[str, Any] = Config.Validate(Config.Defaults, Changes)
+        self.client_hints: ClientHintsType = CheckSetting(Local["client_hints"])
         self.UseProfileHeaders = bool(Local["use_profile_headers"])
         self.ProfileHeaders = self.BaseHeaders()
         self.headers = Headers(self.ProfileHeaders)
@@ -614,6 +619,8 @@ class Session:
         if "header_order" in options:
             Order = options.pop("header_order")
             self.header_order = list(Order) if Order else None
+        if "client_hints" in options:
+            self.client_hints = CheckSetting(options.pop("client_hints"))
         NewHeaders = options.pop("headers", None)
         UseProfile = options.pop("use_profile_headers", None)
         if options:
@@ -736,6 +743,9 @@ class Session:
             "url": PrepareUrl(url, params),
             "headers": [[Key, ToStr(Value)] for Key, Value in Merged.items()],
         }
+        Hints = ProfileHints(self.Options["Profile"], Merged, self.client_hints)
+        if Hints:
+            Payload["client_hints"] = [list(Pair) for Pair in Hints]
         Order = header_order or self.header_order
         if Order:
             Payload["header_order"] = list(Order)

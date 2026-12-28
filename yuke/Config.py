@@ -60,7 +60,7 @@ Defaults: Dict[str, Any] = {
     "verify": True,
     "certificate_pinning": None,
     "http_version": "auto",
-    "random_tls_extension_order": True,
+    "random_tls_extension_order": "auto",
     "disable_ipv6": False,
     "disable_ipv4": False,
     "disable_session_tickets": False,
@@ -163,6 +163,14 @@ def CheckProxy(Proxy: Any) -> None:
         )
 
 
+def ShuffleExtensions(Options: Mapping[str, Any]) -> Optional[bool]:
+    """``"auto"``: Firefox and Safari keep their own order (None), every other client is shuffled."""
+    Value = Options["random_tls_extension_order"]
+    if Value != "auto":
+        return Value
+    return None if str(Options["Profile"] or "").startswith(("firefox", "safari")) else True
+
+
 def CheckRetry(Retry: Any) -> int:
     if isinstance(Retry, bool) or not isinstance(Retry, int) or Retry < 0:
         raise SessionConfigurationError(f"retry must be a whole number >= 0, got {Retry!r}")
@@ -221,6 +229,10 @@ def Validate(Options: Dict[str, Any], Changes: Mapping[str, Any]) -> Dict[str, A
         raise SessionConfigurationError("certificate_pinning needs certificate verification: remove verify=False")
     if Result["max_redirects"] is not None and Result["max_redirects"] < 0:
         raise SessionConfigurationError("max_redirects must be >= 0")
+    if Result["random_tls_extension_order"] not in ("auto", None, True, False):
+        raise SessionConfigurationError(
+            f"random_tls_extension_order must be 'auto', True, False or None, got {Result['random_tls_extension_order']!r}"
+        )
     TimeoutMs(Result["timeout"])
     CheckProxy(Result["proxy"])
     Result["retry"] = CheckRetry(Result["retry"])
@@ -261,7 +273,7 @@ def ToNative(Options: Mapping[str, Any]) -> Dict[str, Any]:
         "http_version": "" if Version == "auto" else Version,
         "proxy": Options["proxy"] or "",
         "insecure_skip_verify": not Options["verify"],
-        "random_tls_extension_order": Options["random_tls_extension_order"],
+        "random_tls_extension_order": ShuffleExtensions(Options),
         "disable_ipv6": Options["disable_ipv6"],
         "disable_ipv4": Options["disable_ipv4"],
         "disable_session_tickets": Options["disable_session_tickets"],

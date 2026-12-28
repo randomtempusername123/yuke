@@ -147,7 +147,7 @@ func WireName(Name string) string {
 	switch {
 	case Name != Lower:
 		return Name
-	case strings.HasPrefix(Lower, "sec-ch-"):
+	case strings.HasPrefix(Lower, "sec-ch-"), IndexOf(HintOrder, Lower) >= 0:
 		return Lower
 	case Lower == "dnt" || Lower == "te":
 		return strings.ToUpper(Lower)

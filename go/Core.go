@@ -97,6 +97,7 @@ type ReqSpec struct {
 	Proxy           *string     `json:"proxy"`
 	HttpVersion     string      `json:"http_version"`
 	HostOverride    string      `json:"host_override"`
+	ClientHints     [][2]string `json:"client_hints"` // values to answer Accept-CH with
 }
 
 type HistoryEntry struct {
@@ -146,6 +147,7 @@ type Session struct {
 	Jar     *CookieJar
 	Clients map[string]*LruEntry
 	Tick    uint64
+	Hints   HintStore
 }
 
 func Normalize(Cfg SessionConfig) SessionConfig {
@@ -391,6 +393,7 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 		Family = "chrome"
 	}
 	var History []HistoryEntry
+	Repeated := false // the request is a repeat caused by Critical-CH
 
 	for Hop := 0; ; Hop++ {
 		Values := map[string]string{}
@@ -411,6 +414,13 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 			Values[Kv[0]] = Kv[1]
 		}
 		HopHeaders := append([][2]string(nil), Headers...)
+		if len(R.ClientHints) > 0 {
+			Before := ""
+			if Repeated {
+				Before = "sec-fetch-site" // where Chrome has them in the repeated request
+			}
+			HopHeaders = AddHints(HopHeaders, R.ClientHints, S.Hints.For(Current), Before)
+		}
 		if len(Names) > 0 {
 			Parts := make([]string, len(Names))
 			for I, Name := range Names {
@@ -443,6 +453,17 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 			}
 		}
 		S.Jar.SetFromResponse(Current, SetCookies)
+
+		if len(R.ClientHints) > 0 {
+			S.Hints.Learn(Current, Resp.Headers)
+			if !Repeated && (Method == "GET" || Method == "HEAD") && Trustworthy(Current) &&
+				CriticalMissing(Resp.Headers, HopHeaders, R.ClientHints, S.Hints.For(Current)) {
+				Repeated = true
+				Hop--
+				continue
+			}
+		}
+		Repeated = false
 
 		Location := ""
 		if I := HeaderIndex(Resp.Headers, "location"); I >= 0 {

@@ -31,7 +31,7 @@ var (
 
 func ProfileInfos() []ProfileInfo {
 	var Out []ProfileInfo
-	for _, Name := range []string{"chrome_133", "chrome_144", "chrome_154", "chrome_154_PSK", "chrome_158", "chrome_158_PSK", "firefox_148", "safari_ios_26_0"} {
+	for _, Name := range []string{"chrome_133", "chrome_144", "chrome_154", "chrome_154_PSK", "chrome_158", "chrome_158_PSK", "chrome_159", "chrome_159_PSK", "firefox_148", "safari_ios_26_0"} {
 		Order := ChromeOrder
 		if strings.HasPrefix(Name, "firefox") {
 			Order = FirefoxOrder
@@ -43,7 +43,7 @@ func ProfileInfos() []ProfileInfo {
 	return Out
 }
 
-func DefaultProfileName() string { return "chrome_158" }
+func DefaultProfileName() string { return "chrome_159" }
 
 type StdTransport struct {
 	Client *http.Client

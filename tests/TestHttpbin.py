@@ -21,7 +21,7 @@ def TestGetUsesProfileHeaders(Httpbin):
         R = S.get(f"{Httpbin}/get", params={"q": "hello world"})
     Data = R.json()
     assert R.ok and Data["args"] == {"q": "hello world"}
-    assert "Chrome/158" in Data["headers"]["User-Agent"]
+    assert "Chrome/159" in Data["headers"]["User-Agent"]
     assert Data["headers"]["Sec-Fetch-Mode"] == "navigate"
 
 
