@@ -360,3 +360,20 @@ def TestJsonBodyHeaders():
     with yuke.Session(use_profile_headers=False) as S:
         Json = Sent(S.build_payload("POST", "http://x/", json=[1]))
         assert Json["accept"] == "application/json" and Json["content-type"] == "application/json"
+
+
+@RequiresNative
+def TestLowerCaseSpellings():
+    assert yuke.session is yuke.Session and yuke.async_session is yuke.AsyncSession
+    with yuke.session(profile="Chrome144") as S:
+        assert S.Profile == S.profile == "chrome_144"
+        S.profile = "Firefox148"
+        assert S.Profile == "firefox_148" and "Firefox/148" in S.headers["user-agent"]
+        S.configure(profile="Chrome")
+        assert S.Profile == yuke.Profile.Chrome
+    with yuke.Session(Profile="Chrome144", profile="chrome_144") as S:
+        assert S.Profile == "chrome_144"
+    with pytest.raises(yuke.SessionConfigurationError, match="disagree"):
+        yuke.Session(Profile="Chrome", profile="Firefox")
+    assert "profile" in inspect.signature(yuke.get).parameters
+    assert yuke.Session("Chrome144").Profile == "chrome_144"

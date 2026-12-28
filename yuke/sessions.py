@@ -15,7 +15,7 @@ from .Config import HttpVersionInput
 from .cookies import CookieJar, CookieSource
 from .exceptions import ConnectionError, Timeout
 from .models import Headers, Response
-from .profiles import ClientIdentifiers, DefaultProfile, ProfileChoice
+from .profiles import ClientIdentifiers, DefaultProfile, ProfileChoice, ResolveProfile
 
 TimeoutType = Union[float, int, Tuple[Optional[float], Optional[float]], None]
 
@@ -52,6 +52,19 @@ class Option:
 
     def __set__(self, obj: Any, value: Any) -> None:
         obj.configure(**{self.Name: value})
+
+
+def MergeProfileAlias(Arguments: Dict[str, Any]) -> None:
+    """``profile=`` is the lower-case spelling of ``Profile=``."""
+    if "profile" not in Arguments:
+        return
+    Lower = Arguments.pop("profile")
+    if Lower is None:
+        return
+    Upper = Arguments.get("Profile")
+    if Upper is not None and ResolveProfile(Upper) != ResolveProfile(Lower):
+        raise Config.SessionConfigurationError(f"Profile={Upper!r} and profile={Lower!r} disagree; pass one of them")
+    Arguments["Profile"] = Lower
 
 
 class ProfileOption:
@@ -97,6 +110,7 @@ class Session:
     MAX_TRANSPORTS = 8
 
     Profile = ProfileOption()
+    profile = ProfileOption()
     retry = Option()
     ja3_string = Option()
     fill_custom_with_chrome_defaults = Option()
@@ -124,6 +138,7 @@ class Session:
         self,
         Profile: Optional[ProfileChoice] = None,
         *,
+        profile: Optional[ProfileChoice] = None,
         ja3_string: Optional[str] = None,
         fill_custom_with_chrome_defaults: bool = True,
         supported_signature_algorithms: Optional[Sequence[str]] = None,
@@ -169,6 +184,7 @@ class Session:
         """
         Args:
             Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+            profile: Same as ``Profile`` (lower-case spelling).
             ja3_string: Custom client from a JA3 string instead of a profile.
             fill_custom_with_chrome_defaults: Fill unset custom TLS fields with Chrome 154 values and restore GREASE.
             supported_signature_algorithms: Custom client: signature algorithms.
@@ -213,6 +229,7 @@ class Session:
         """
         self.Init(
             Profile=Profile,
+            profile=profile,
             ja3_string=ja3_string,
             fill_custom_with_chrome_defaults=fill_custom_with_chrome_defaults,
             supported_signature_algorithms=supported_signature_algorithms,
@@ -566,6 +583,7 @@ class Session:
     def Init(self, **Arguments: Any) -> None:
         self.Id: Optional[str] = None
         self.Lock = threading.Lock()
+        MergeProfileAlias(Arguments)
         Local = {Key: Arguments.pop(Key) for Key in PythonOnly}
         Changes = {Key: Value for Key, Value in Arguments.items() if Value != Config.Defaults.get(Key, False)}
         self.Options: Dict[str, Any] = Config.Validate(Config.Defaults, Changes)
@@ -588,6 +606,7 @@ class Session:
     def configure(self, **options: Any) -> "Session":
         """Change any constructor option. The change is validated as a whole
         before it is applied; cookies are kept."""
+        MergeProfileAlias(options)
         Unknown = set(options) - set(Config.Defaults) - set(PythonOnly) - set(Config.LowLevelFlags)
         if Unknown:
             raise TypeError(f"unknown option(s): {', '.join(sorted(Unknown))}")

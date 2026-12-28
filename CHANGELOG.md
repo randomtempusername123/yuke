@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3
+
+- Lower-case spellings: `yuke.session` (= `yuke.Session`), `yuke.async_session` (= `yuke.AsyncSession`) and
+  `profile=` next to `Profile=` everywhere it is accepted (`Session`, `AsyncSession`, `configure`, `yuke.get`
+  and the other one-off helpers), plus the `s.profile` attribute. Passing both with different profiles raises
+  `SessionConfigurationError`.
+
 ## 0.4.2
 
 - `json=` sends `accept: application/json` next to `content-type: application/json`. The profile's page

@@ -38,10 +38,13 @@ from .profiles import (
 )
 from .sessions import UNSET, Session
 
-__version__ = "0.4.2"
+session = Session
+async_session = AsyncSession
+
+__version__ = "0.4.3"
 
 __all__ = [
-    "Session", "AsyncSession", "Response", "Headers", "CaseInsensitiveDict", "CookieJar",
+    "Session", "session", "AsyncSession", "async_session", "Response", "Headers", "CaseInsensitiveDict", "CookieJar",
     "Profile", "ProfileNames", "ProfileChoice", "ClientIdentifiers", "ClientIdentifier", "ALL_IDENTIFIERS", "find", "profiles",
     "PROFILES_WITH_H3_ALPN", "PROFILES_WITH_HTTP3_SETTINGS", "HttpVersion", "UNSET",
     "request", "get", "head", "options", "post", "put", "patch", "delete",

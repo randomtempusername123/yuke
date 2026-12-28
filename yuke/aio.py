@@ -51,6 +51,7 @@ class AsyncSession:
         self,
         Profile: Optional[ProfileChoice] = None,
         *,
+        profile: Optional[ProfileChoice] = None,
         ja3_string: Optional[str] = None,
         fill_custom_with_chrome_defaults: bool = True,
         supported_signature_algorithms: Optional[Sequence[str]] = None,
@@ -97,6 +98,7 @@ class AsyncSession:
         """
         Args:
             Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+            profile: Same as ``Profile`` (lower-case spelling).
             ja3_string: Custom client from a JA3 string instead of a profile.
             fill_custom_with_chrome_defaults: Fill unset custom TLS fields with Chrome 154 values and restore GREASE.
             supported_signature_algorithms: Custom client: signature algorithms.
@@ -144,6 +146,7 @@ class AsyncSession:
             AsyncSession.configure_executor(max_workers)
         object.__setattr__(self, "Sync", Session(
             Profile=Profile,
+            profile=profile,
             ja3_string=ja3_string,
             fill_custom_with_chrome_defaults=fill_custom_with_chrome_defaults,
             supported_signature_algorithms=supported_signature_algorithms,

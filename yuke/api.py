@@ -30,6 +30,7 @@ def request(
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
     Profile: Optional[ProfileChoice] = None,
+    profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
     verify: bool = True,
@@ -52,12 +53,14 @@ def request(
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+        profile: Same as ``Profile`` (lower-case spelling).
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         verify: Verify TLS certificates.
     """
     with Session(
         Profile=Profile,
+        profile=profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
         verify=verify,
@@ -97,6 +100,7 @@ def get(
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
     Profile: Optional[ProfileChoice] = None,
+    profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
     verify: bool = True,
@@ -116,6 +120,7 @@ def get(
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+        profile: Same as ``Profile`` (lower-case spelling).
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         verify: Verify TLS certificates.
@@ -135,6 +140,7 @@ def get(
         header_order=header_order,
         host_override=host_override,
         Profile=Profile,
+        profile=profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
         verify=verify,
@@ -156,6 +162,7 @@ def head(
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
     Profile: Optional[ProfileChoice] = None,
+    profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
     verify: bool = True,
@@ -175,6 +182,7 @@ def head(
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+        profile: Same as ``Profile`` (lower-case spelling).
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         verify: Verify TLS certificates.
@@ -194,6 +202,7 @@ def head(
         header_order=header_order,
         host_override=host_override,
         Profile=Profile,
+        profile=profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
         verify=verify,
@@ -215,6 +224,7 @@ def options(
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
     Profile: Optional[ProfileChoice] = None,
+    profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
     verify: bool = True,
@@ -234,6 +244,7 @@ def options(
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+        profile: Same as ``Profile`` (lower-case spelling).
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         verify: Verify TLS certificates.
@@ -253,6 +264,7 @@ def options(
         header_order=header_order,
         host_override=host_override,
         Profile=Profile,
+        profile=profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
         verify=verify,
@@ -274,6 +286,7 @@ def delete(
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
     Profile: Optional[ProfileChoice] = None,
+    profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
     verify: bool = True,
@@ -293,6 +306,7 @@ def delete(
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+        profile: Same as ``Profile`` (lower-case spelling).
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         verify: Verify TLS certificates.
@@ -312,6 +326,7 @@ def delete(
         header_order=header_order,
         host_override=host_override,
         Profile=Profile,
+        profile=profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
         verify=verify,
@@ -336,6 +351,7 @@ def post(
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
     Profile: Optional[ProfileChoice] = None,
+    profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
     verify: bool = True,
@@ -358,6 +374,7 @@ def post(
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+        profile: Same as ``Profile`` (lower-case spelling).
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         verify: Verify TLS certificates.
@@ -380,6 +397,7 @@ def post(
         header_order=header_order,
         host_override=host_override,
         Profile=Profile,
+        profile=profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
         verify=verify,
@@ -404,6 +422,7 @@ def put(
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
     Profile: Optional[ProfileChoice] = None,
+    profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
     verify: bool = True,
@@ -426,6 +445,7 @@ def put(
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+        profile: Same as ``Profile`` (lower-case spelling).
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         verify: Verify TLS certificates.
@@ -448,6 +468,7 @@ def put(
         header_order=header_order,
         host_override=host_override,
         Profile=Profile,
+        profile=profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
         verify=verify,
@@ -472,6 +493,7 @@ def patch(
     header_order: Optional[Sequence[str]] = None,
     host_override: Optional[str] = None,
     Profile: Optional[ProfileChoice] = None,
+    profile: Optional[ProfileChoice] = None,
     ja3_string: Optional[str] = None,
     use_profile_headers: bool = True,
     verify: bool = True,
@@ -494,6 +516,7 @@ def patch(
         header_order: Header order for this request.
         host_override: Host header to send instead of the URL host.
         Profile: Browser profile by name: ``"Chrome"`` (newest), ``"Firefox148"``, ``"SafariIos26_0"``, ... Default: newest Chrome.
+        profile: Same as ``Profile`` (lower-case spelling).
         ja3_string: Custom client from a JA3 string instead of a profile.
         use_profile_headers: Start from the profile's browser headers (user-agent, sec-ch-ua, accept, ...).
         verify: Verify TLS certificates.
@@ -516,6 +539,7 @@ def patch(
         header_order=header_order,
         host_override=host_override,
         Profile=Profile,
+        profile=profile,
         ja3_string=ja3_string,
         use_profile_headers=use_profile_headers,
         verify=verify,
