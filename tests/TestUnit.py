@@ -132,7 +132,7 @@ def TestExplicitParameters(Cls):
     assert Init["redirect_referer"].default is False
     assert {"Profile", "random_tls_extension_order", "force_http1", "disable_http3",
             "with_protocol_racing", "local_address", "ja3_string", "priority_frames"} <= set(Init)
-    assert Init["random_tls_extension_order"].default is None
+    assert Init["random_tls_extension_order"].default is True
 
 
 def TestProfilesTyping():
@@ -178,7 +178,7 @@ def TestInvalidOptions(Kwargs, Message):
 @RequiresNative
 def TestSessionDefaultsAndReconfigure():
     with yuke.Session() as S:
-        assert S.Profile == yuke.Profile.Default and S.random_tls_extension_order is None and S.retry == 0
+        assert S.Profile == yuke.Profile.Default and S.random_tls_extension_order is True and S.retry == 0
         assert S.pseudo_header_order == [":method", ":authority", ":scheme", ":path"]
         assert list(S.headers)[0] == "sec-ch-ua"
         S.headers.update({"accept-language": "de-DE", "user-agent": "Custom"})

@@ -48,7 +48,7 @@ SessionOptions = [
     ("force_http1", "bool", "False", "Low-level: same as ``http_version='1.1'``."),
     ("disable_http3", "bool", "False", "Low-level: same as ``http_version='2'``."),
     ("with_protocol_racing", "bool", "False", "Low-level: same as ``http_version='3'``."),
-    ("random_tls_extension_order", "Optional[bool]", "None", "Shuffle TLS extensions per connection; None: as the browser does (Chromium 110+ shuffles, others do not)."),
+    ("random_tls_extension_order", "Optional[bool]", "True", "Shuffle TLS extensions per connection; None: only where the browser does (Chromium 110+)."),
     ("disable_ipv6", "bool", "False", "Connect over IPv4 only."),
     ("disable_ipv4", "bool", "False", "Connect over IPv6 only."),
     ("disable_session_tickets", "bool", "False", "Do not resume TLS sessions."),

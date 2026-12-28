@@ -60,7 +60,7 @@ Defaults: Dict[str, Any] = {
     "verify": True,
     "certificate_pinning": None,
     "http_version": "auto",
-    "random_tls_extension_order": None,
+    "random_tls_extension_order": True,
     "disable_ipv6": False,
     "disable_ipv4": False,
     "disable_session_tickets": False,

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- `random_tls_extension_order` defaults to `True` again: extensions are shuffled for every profile. `None` keeps the
+  behaviour of 0.5.0 (only Chromium 110+ shuffles), which is what real Firefox and Safari look like.
+
 ## 0.5.0
 
 - New profiles `chrome_158` and `chrome_158_PSK`. TLS and HTTP/2 are those of Chrome 154 (identical in a live

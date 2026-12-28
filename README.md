@@ -82,7 +82,7 @@ with yuke.session(profile="Chrome", timeout=20) as s:   # identical
 | `certificate_pinning` | — | `{host: [base64 SPKI sha256]}`; `*.host` covers subdomains |
 | `http_version` | `"auto"` | `"auto"`, `"1.1"`, `"2"`, `"3"` — see [HTTP versions](#http-versions) |
 | `force_http1` / `disable_http3` / `with_protocol_racing` | `False` | Same as `http_version="1.1"` / `"2"` / `"3"` |
-| `random_tls_extension_order` | `None` | Shuffle TLS extensions per connection. `None` = as the profile's browser does: Chromium 110+ shuffles, all others keep one order |
+| `random_tls_extension_order` | `True` | Shuffle TLS extensions per connection, as Chromium 110+ does. Firefox, Safari and OkHttp keep one order: use `None` (shuffle only where the profile's browser does) or `False` with those profiles |
 | `pseudo_header_order` | profile | HTTP/2 pseudo header order, `"m,a,s,p"` |
 | `server_name_overwrite` | — | SNI to send instead of the URL host |
 | `local_address` | — | Local IP (or `IP:port`) to connect from |
