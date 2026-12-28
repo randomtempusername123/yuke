@@ -45,6 +45,7 @@ No Python dependencies. Fully typed.
 ## Session
 
 A `Session` keeps one fingerprint, its connection pools and a cookie jar. Use it as a context manager or call `close()`.
+`yuke.session` is the same class, and `profile=` is the same as `Profile=`: write it whichever way you like.
 
 ```python
 with yuke.Session(
@@ -56,6 +57,9 @@ with yuke.Session(
     cookies="session=abc; theme=dark",
 ) as s:
     r = s.get("https://example.com")
+
+with yuke.session(profile="Chrome", timeout=20) as s:   # identical
+    r = s.get("https://example.com")
 ```
 
 <details open>
@@ -63,7 +67,7 @@ with yuke.Session(
 
 | Option | Default | What it does |
 |---|---|---|
-| `Profile` | `"Chrome"` | Browser profile by name: `"Chrome"`, `"Firefox148"`, `"SafariIos26_0"`, … |
+| `Profile` / `profile` | `"Chrome"` | Browser profile by name: `"Chrome"`, `"Firefox148"`, `"SafariIos26_0"`, … |
 | `headers` | — | Headers for every request, merged into the profile headers **in your order** |
 | `header_order` | — | Explicit header order; other headers follow |
 | `use_profile_headers` | `True` | Start with the profile's real browser headers |
@@ -394,6 +398,7 @@ Every option is an attribute. Change it between requests; cookies stay, the next
 
 ```python
 s.Profile = "Firefox"                         # profile headers switch too, your own headers stay
+s.profile = "Firefox"                         # the same
 s.http_version = "1.1"
 s.proxy = "http://other:8080"
 s.timeout = 10
@@ -409,7 +414,7 @@ that differs from the profile, unknown profiles (with suggestions).
 
 ## Async
 
-`AsyncSession` has the same options, attributes and cookie jar; request methods are coroutines. Requests
+`AsyncSession` (or `yuke.asyncsession`) has the same options, attributes and cookie jar; request methods are coroutines. Requests
 really run in parallel — the GIL is released while Go works.
 
 ```python
@@ -419,6 +424,9 @@ async def main(urls):
     async with yuke.AsyncSession(Profile="Chrome") as s:
         rs = await asyncio.gather(*(s.get(u) for u in urls))
         r = await s.post(url, json={"a": 1}, http_version="1.1")   # per-request settings
+
+    async with yuke.asyncsession(profile="Firefox") as s:           # identical spelling
+        r = await s.get(urls[0])
 
 yuke.AsyncSession.configure_executor(128)    # shared thread pool size (default 64)
 ```
@@ -464,7 +472,8 @@ All exceptions derive from `yuke.YukeError`.
 
 | | |
 |---|---|
-| `yuke.get / post / put / patch / delete / head / options / request` | One-off request with a fresh session |
+| `yuke.get / post / put / patch / delete / head / options / request` | One-off request with a fresh session (`Profile=` / `profile=` choose its profile; it does not use a `Session` you created) |
+| `yuke.session`, `yuke.asyncsession` | Same as `yuke.Session`, `yuke.AsyncSession` |
 | `yuke.default_headers(name)` | A profile's default headers, in order |
 | `yuke.find(text)` / `yuke.ALL_IDENTIFIERS` | Search / list profiles |
 | `yuke.available_profiles()` | Profiles compiled into the loaded library |
