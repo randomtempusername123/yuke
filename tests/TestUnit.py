@@ -364,7 +364,7 @@ def TestJsonBodyHeaders():
 
 @RequiresNative
 def TestLowerCaseSpellings():
-    assert yuke.session is yuke.Session and yuke.async_session is yuke.AsyncSession
+    assert yuke.session is yuke.Session and yuke.asyncsession is yuke.AsyncSession and not hasattr(yuke, "async_session")
     with yuke.session(profile="Chrome144") as S:
         assert S.Profile == S.profile == "chrome_144"
         S.profile = "Firefox148"

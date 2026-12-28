@@ -182,7 +182,7 @@ s.Profile = "Firefox"                   # switch later; cookies stay, profile he
 ```
 
 Lower-case spellings work the same: `yuke.session(profile="chrome")`, `s.profile = "Firefox"`,
-`yuke.get(url, profile="Firefox")`, `yuke.async_session(...)`.
+`yuke.get(url, profile="Firefox")`, `yuke.asyncsession(...)`.
 
 `Profile=` takes any name from the table below; your IDE completes it inside the quotes. Lower-case
 names work too (`Profile="chrome_154"`), and every name also exists as a constant if you prefer

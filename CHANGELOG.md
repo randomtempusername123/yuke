@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.4
+
+- The lower-case async alias is `yuke.asyncsession` (= `yuke.AsyncSession`), matching `yuke.session`;
+  `yuke.async_session` from 0.4.3 is removed.
+
 ## 0.4.3
 
 - Lower-case spellings: `yuke.session` (= `yuke.Session`), `yuke.async_session` (= `yuke.AsyncSession`) and
