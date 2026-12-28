@@ -14,6 +14,14 @@ ChromeAccept = (
     "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,"
     "*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
 )
+# Chrome 155+ advertises JPEG XL; Chrome 107 and older weighted signed exchanges q=0.9.
+ChromeAcceptJxl = ChromeAccept.replace("image/avif,", "image/jxl,image/avif,")
+ChromeAcceptOld = ChromeAccept.replace("v=b3;q=0.7", "v=b3;q=0.9")
+# sec-ch-ua from captures where Chrome did not yet use today's GREASE algorithm.
+LegacyBrands = {
+    103: '".Not/A)Brand";v="99", "Google Chrome";v="103", "Chromium";v="103"',
+    104: '"Chromium";v="104", " Not A;Brand";v="99", "Google Chrome";v="104"',
+}
 PlainAccept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 GreaseChars = [" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_"]
 GreaseVersions = ["8", "99", "24"]
@@ -38,13 +46,17 @@ def Chromium(Major: int, Brand: str = "Google Chrome", BrandVersion: Optional[in
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
         f"Chrome/{Major}.0.0.0 Safari/537.36{Suffix}"
     )
+    Brands = LegacyBrands.get(Major) if Brand == "Google Chrome" else None
+    if Brand == "Google Chrome" and Major <= 102:
+        Brands = f'" Not A;Brand";v="99", "Chromium";v="{Major}", "Google Chrome";v="{Major}"'
+    Accept = ChromeAcceptJxl if Major >= 155 else ChromeAcceptOld if Major <= 107 else ChromeAccept
     Headers: HeaderList = [
-        ("sec-ch-ua", BrandList(Major, Brand, BrandVersion or Major, Major)),
+        ("sec-ch-ua", Brands or BrandList(Major, Brand, BrandVersion or Major, Major)),
         ("sec-ch-ua-mobile", "?0"),
         ("sec-ch-ua-platform", '"Windows"'),
         ("upgrade-insecure-requests", "1"),
         ("user-agent", UserAgent),
-        ("accept", ChromeAccept),
+        ("accept", Accept),
         ("sec-fetch-site", "none"),
         ("sec-fetch-mode", "navigate"),
         ("sec-fetch-user", "?1"),
@@ -76,7 +88,13 @@ def Firefox(Major: int) -> HeaderList:
 
 
 def Safari(Version: str, Device: str) -> HeaderList:
-    Major = int(Version.split(".")[0])
+    """Safari's navigation headers. Captured orders: up to 16.3 no Fetch Metadata
+    (UA, accept, language, encoding); 16.4-17 the 17.x order; 18+ the 18.x order
+    with priority. iPadOS Safari asks for the desktop site, so it sends the Mac UA."""
+    Parts = [int(Part) for Part in Version.split(".")]
+    Major = Parts[0]
+    if Device == "ipad":
+        Device = "mac"
     if Device == "mac":
         UserAgent = (
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
@@ -84,23 +102,34 @@ def Safari(Version: str, Device: str) -> HeaderList:
         )
     else:
         OsVersion = "18_6" if Major >= 26 else Version.replace(".", "_")
-        Platform = "iPhone; CPU iPhone OS" if Device == "iphone" else "iPad; CPU OS"
         UserAgent = (
-            f"Mozilla/5.0 ({Platform} {OsVersion} like Mac OS X) AppleWebKit/605.1.15 "
+            f"Mozilla/5.0 (iPhone; CPU iPhone OS {OsVersion} like Mac OS X) AppleWebKit/605.1.15 "
             f"(KHTML, like Gecko) Version/{Version} Mobile/15E148 Safari/604.1"
         )
-    Headers: HeaderList = [
+    Language = ("accept-language", "en-US,en;q=0.9")
+    Encoding = ("accept-encoding", "gzip, deflate, br, zstd" if Major >= 26 else "gzip, deflate, br")
+    if Parts[:2] < [16, 4]:
+        return [("user-agent", UserAgent), ("accept", PlainAccept), Language, Encoding]
+    if Major < 18:
+        return [
+            ("accept", PlainAccept),
+            ("sec-fetch-site", "none"),
+            Encoding,
+            ("sec-fetch-mode", "navigate"),
+            ("user-agent", UserAgent),
+            Language,
+            ("sec-fetch-dest", "document"),
+        ]
+    return [
+        ("sec-fetch-dest", "document"),
+        ("user-agent", UserAgent),
         ("accept", PlainAccept),
         ("sec-fetch-site", "none"),
-        ("sec-fetch-dest", "document"),
-        ("accept-language", "en-US,en;q=0.9"),
         ("sec-fetch-mode", "navigate"),
-        ("user-agent", UserAgent),
-        ("accept-encoding", "gzip, deflate, br"),
+        Language,
+        ("priority", "u=0, i"),
+        Encoding,
     ]
-    if Major >= 18:
-        Headers.append(("priority", "u=0, i"))
-    return Headers
 
 
 def MobileApp(App: str, Platform: str) -> HeaderList:

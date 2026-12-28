@@ -377,3 +377,33 @@ def TestLowerCaseSpellings():
         yuke.Session(Profile="Chrome", profile="Firefox")
     assert "profile" in inspect.signature(yuke.get).parameters
     assert yuke.Session("Chrome144").Profile == "chrome_144"
+
+
+# Header orders captured from real browsers (curl-impersonate tests/signatures, MIT).
+Captured = {
+    "chrome_154": ["sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "upgrade-insecure-requests", "user-agent",
+                   "accept", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-user", "sec-fetch-dest",
+                   "accept-encoding", "accept-language", "priority"],
+    "safari_15_6_1": ["user-agent", "accept", "accept-language", "accept-encoding"],
+    "safari_ios_17_0": ["accept", "sec-fetch-site", "accept-encoding", "sec-fetch-mode", "user-agent",
+                        "accept-language", "sec-fetch-dest"],
+    "safari_ios_18_0": ["sec-fetch-dest", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode",
+                        "accept-language", "priority", "accept-encoding"],
+    "safari_ios_26_0": ["sec-fetch-dest", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode",
+                        "accept-language", "priority", "accept-encoding"],
+    "firefox_148": ["user-agent", "accept", "accept-language", "accept-encoding", "upgrade-insecure-requests",
+                    "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user", "priority", "te"],
+}
+
+
+def TestProfileHeadersMatchCaptures():
+    for Profile, Order in Captured.items():
+        assert [Name for Name, _ in yuke.default_headers(Profile)] == Order, Profile
+    Values = dict(yuke.default_headers("chrome_104"))
+    assert Values["sec-ch-ua"] == '"Chromium";v="104", " Not A;Brand";v="99", "Google Chrome";v="104"'
+    assert Values["accept"].endswith("signed-exchange;v=b3;q=0.9")
+    assert dict(yuke.default_headers("chrome_110"))["accept"].endswith("signed-exchange;v=b3;q=0.7")
+    assert "image/jxl," in yuke.BrowserHeaders.Chromium(158)[5][1]
+    Ipad = dict(yuke.default_headers("safari_ipad_15_6"))["user-agent"]
+    assert "Macintosh" in Ipad and "Mobile" not in Ipad
+    assert "iPhone OS 18_6" in dict(yuke.default_headers("safari_ios_26_0"))["user-agent"]

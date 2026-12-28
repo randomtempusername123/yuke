@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.5
+
+Profile headers checked against real browser captures (curl-impersonate signatures):
+
+- Safari: header set and order per generation. Up to 16.3 there is no Fetch Metadata (`user-agent`,
+  `accept`, `accept-language`, `accept-encoding`); 16.4-17 and 18+ use their own captured orders; 26+
+  advertises `zstd`. Safari on iPad sends the desktop (Mac) user agent, as iPadOS Safari does by default.
+- Chrome 107 and older: `accept` ends with `signed-exchange;v=b3;q=0.9`; Chrome 103-104 (and the generator
+  for 102 and older) use the `sec-ch-ua` brands those versions really sent. Chrome 155+ adds `image/jxl`.
+
 ## 0.4.4
 
 - The lower-case async alias is `yuke.asyncsession` (= `yuke.AsyncSession`), matching `yuke.session`;

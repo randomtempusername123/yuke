@@ -18,7 +18,7 @@ import (
 	"unsafe"
 )
 
-const LibVersion = "0.4.4"
+const LibVersion = "0.4.5"
 
 type ApiError struct {
 	Kind string
