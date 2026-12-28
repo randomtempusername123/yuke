@@ -123,7 +123,7 @@ func TestBuildOrderAndCookieSlot(T *testing.T) {
 	if Got := strings.Join(BuildOrder([]string{"accept"}, H), ","); Got != "accept,user-agent,priority" {
 		T.Fatalf("got %s", Got)
 	}
-	if Slot := CookieSlot(H); Slot != 2 {
+	if Slot := CookieSlot(H, "chrome"); Slot != 2 {
 		T.Fatalf("cookie slot %d", Slot)
 	}
 }
@@ -221,15 +221,15 @@ func TestRefererFor(T *testing.T) {
 
 func TestSetRefererChromeSlot(T *testing.T) {
 	Headers := [][2]string{{"user-agent", "x"}, {"sec-fetch-dest", "document"}, {"accept-encoding", "gzip"}, {"priority", "u=0, i"}}
-	Got := SetReferer(Headers, "https://etsy.com/")
+	Got := SetReferer(Headers, "https://etsy.com/", "chrome")
 	if Got[2][0] != "Referer" || Got[3][0] != "accept-encoding" {
 		T.Fatalf("Referer in the wrong place: %v", Got)
 	}
-	Got = SetReferer(Got, "https://www.etsy.com/")
+	Got = SetReferer(Got, "https://www.etsy.com/", "chrome")
 	if len(Got) != 5 || Got[2][1] != "https://www.etsy.com/" {
 		T.Fatalf("Referer not replaced: %v", Got)
 	}
-	if Got = SetReferer(Got, ""); HeaderIndex(Got, "referer") >= 0 {
+	if Got = SetReferer(Got, "", "chrome"); HeaderIndex(Got, "referer") >= 0 {
 		T.Fatalf("empty Referer must remove it: %v", Got)
 	}
 }

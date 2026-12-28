@@ -165,7 +165,7 @@ class Session:
         timeout: TimeoutType = 30.0,
         follow_redirects: bool = True,
         max_redirects: int = 30,
-        redirect_referer: bool = True,
+        redirect_referer: bool = False,
         proxy: Optional[str] = None,
         retry: int = 0,
         verify: bool = True,
@@ -174,7 +174,7 @@ class Session:
         force_http1: bool = False,
         disable_http3: bool = False,
         with_protocol_racing: bool = False,
-        random_tls_extension_order: bool = True,
+        random_tls_extension_order: Optional[bool] = None,
         disable_ipv6: bool = False,
         disable_ipv4: bool = False,
         disable_session_tickets: bool = False,
@@ -211,7 +211,7 @@ class Session:
             timeout: Seconds for the whole request including redirects; ``None`` = no timeout.
             follow_redirects: Follow 3xx responses.
             max_redirects: Redirect limit (``TooManyRedirects`` when exceeded).
-            redirect_referer: On a redirect, send ``Referer`` with the previous URL (full URL within a site, only the origin across sites).
+            redirect_referer: On a redirect, send ``Referer`` with the previous URL (full URL within a site, only the origin across sites). Chrome does not.
             proxy: ``socks5://user:pass@host:1080``, ``http://host:8080`` (http, https, socks5, socks5h).
             retry: Retry this many extra times after Timeout, ConnectionError, ProxyError or TLSError.
             verify: Verify TLS certificates.
@@ -220,7 +220,7 @@ class Session:
             force_http1: Low-level: same as ``http_version='1.1'``.
             disable_http3: Low-level: same as ``http_version='2'``.
             with_protocol_racing: Low-level: same as ``http_version='3'``.
-            random_tls_extension_order: Shuffle TLS extensions per connection, as Chrome does.
+            random_tls_extension_order: Shuffle TLS extensions per connection; None: as the browser does (Chromium 110+ shuffles, others do not).
             disable_ipv6: Connect over IPv4 only.
             disable_ipv4: Connect over IPv6 only.
             disable_session_tickets: Do not resume TLS sessions.
@@ -724,7 +724,10 @@ class Session:
                 Merged = Merged.merged({"accept": "application/json"})
         if ContentType and "content-type" not in Merged:
             Items = list(Merged.items())
-            Index = next((I for I, (Key, _) in enumerate(Items) if Key.lower() == "user-agent"), len(Items))
+            # Chrome sends it right before user-agent, Firefox right after accept-encoding.
+            Firefox = str(self.Options["Profile"] or "").startswith("firefox")
+            Anchor = "accept-encoding" if Firefox else "user-agent"
+            Index = next((I + Firefox for I, (Key, _) in enumerate(Items) if Key.lower() == Anchor), len(Items))
             Items.insert(Index, ("content-type", ContentType))
             Merged = Headers(Items)
 

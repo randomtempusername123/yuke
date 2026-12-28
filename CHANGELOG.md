@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.5.0
+
+- New profiles `chrome_158` and `chrome_158_PSK`. TLS and HTTP/2 are those of Chrome 154 (identical in a live
+  capture); the headers are Chrome 158's (`sec-ch-ua`, `image/jxl`). `Profile="Chrome"`, `"ChromePsk"` and the
+  default profile now mean Chrome 158.
+- **Security:** cookies from `cookies=` of a request or from a `Cookie` header no longer follow a redirect to
+  another site (or from https to http). Subdomains of the same site still get them.
+- `random_tls_extension_order` defaults to `None`: the extension order behaves like the profile's browser. It was
+  shuffled for every profile, which no Firefox, Safari, OkHttp or Chrome before 110 does. `True` / `False` still force it.
+- `redirect_referer` is now off by default: on 40 live sites Chrome never sent the previous address as `Referer` on a
+  redirect. If a site answers 403 only after a redirect, try `Session(redirect_referer=True)`.
+- HTTP/3: the QUIC ClientHello and transport parameters are now Chrome's or Firefox's (they were Go's, the same for
+  every profile). Chrome 146+ and Brave send Chrome's HTTP/3 settings. No session resumption over QUIC.
+- HTTP/1.1 requests look like the browser's: `Host` first, `Connection: keep-alive`, `sec-ch-ua` in lower case, no
+  `Priority` (Chrome) or `TE` (Firefox). A header name you write with capitals keeps your spelling.
+- `Content-Length` is sent where the browser sends it. Firefox profiles place `Content-Type`, `Referer` and `Cookie`
+  like Firefox. After a redirect Chromium profiles move `sec-ch-ua*` behind `sec-fetch-dest`, as Chrome does.
+- Forms are encoded like in browsers: `~` as `%7E`, `*` as is.
+- A body that is not compressed although `Content-Encoding` says so is returned as is instead of failing. Responses
+  now keep their `Content-Encoding` and `Content-Length` headers, and `Accept-Encoding` is never added behind your back.
+- An unreachable HTTP proxy raises `ProxyError` (was `ConnectionError`).
+- Profile fixes from live captures: `firefox_148` without DHE suites, `firefox_133` / `135` with session ticket
+  extensions, `chrome_146` / `150` without trust anchors, `safari_ios_18_0` without `ecdsa_sha1`,
+  `nike_android_mobile` accepted by OpenSSL servers.
+
 ## 0.4.5
 
 Profile headers checked against real browser captures (curl-impersonate signatures):

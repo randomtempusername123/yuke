@@ -57,7 +57,7 @@ type TransportConfig struct {
 	HttpVersion             string              `json:"http_version,omitempty"`
 	Proxy                   string              `json:"proxy,omitempty"`
 	InsecureSkipVerify      bool                `json:"insecure_skip_verify,omitempty"`
-	RandomTlsExtensionOrder bool                `json:"random_tls_extension_order,omitempty"`
+	RandomTlsExtensionOrder *bool               `json:"random_tls_extension_order,omitempty"` // nil: as the browser does
 	DisableIPv6             bool                `json:"disable_ipv6,omitempty"`
 	DisableIPv4             bool                `json:"disable_ipv4,omitempty"`
 	DisableSessionTickets   bool                `json:"disable_session_tickets,omitempty"`
@@ -76,7 +76,7 @@ type SessionConfig struct {
 }
 
 func DefaultSessionConfig() SessionConfig {
-	return SessionConfig{TimeoutMs: 30000, FollowRedirects: true, MaxRedirects: 30, RedirectReferer: true}
+	return SessionConfig{TimeoutMs: 30000, FollowRedirects: true, MaxRedirects: 30}
 }
 
 func (T TransportConfig) Key() string {
@@ -287,8 +287,12 @@ func BuildOrder(Explicit []string, Headers [][2]string) []string {
 }
 
 // CookieSlot is where a Cookie header goes when the caller did not place one:
-// before "priority" / "te" (browser position), otherwise last.
-func CookieSlot(Headers [][2]string) int {
+// before "priority" / "te" (Chrome's position; Firefox: before
+// "upgrade-insecure-requests"), otherwise last.
+func CookieSlot(Headers [][2]string, Family string) int {
+	if I := HeaderIndex(Headers, "upgrade-insecure-requests"); Family == "firefox" && I >= 0 {
+		return I
+	}
 	for I, Kv := range Headers {
 		if Name := strings.ToLower(Kv[0]); Name == "priority" || Name == "te" {
 			return I
@@ -314,14 +318,15 @@ func RefererFor(Previous, Next *url.URL) string {
 
 // SetReferer puts Referer where Chrome sends it: after sec-fetch-dest, before
 // accept-encoding (or before the cookie slot when there is no accept-encoding).
-func SetReferer(Headers [][2]string, Value string) [][2]string {
+// Firefox sends it right before the cookies.
+func SetReferer(Headers [][2]string, Value, Family string) [][2]string {
 	Headers = RemoveHeaders(Headers, "referer")
 	if Value == "" {
 		return Headers
 	}
 	Pos := HeaderIndex(Headers, "accept-encoding")
-	if Pos < 0 {
-		Pos = CookieSlot(Headers)
+	if Pos < 0 || Family == "firefox" {
+		Pos = CookieSlot(Headers, Family)
 	}
 	return append(Headers[:Pos], append([][2]string{{"Referer", Value}}, Headers[Pos:]...)...)
 }
@@ -380,7 +385,11 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 	if Err != nil {
 		return nil, Err
 	}
-	FirstHost := Current.Host
+	First := Current
+	Family, _ := ProfileBrowser(Tc.Profile)
+	if Tc.Custom != nil {
+		Family = "chrome"
+	}
 	var History []HistoryEntry
 
 	for Hop := 0; ; Hop++ {
@@ -393,6 +402,9 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 			Values[C.Name] = C.Value
 		}
 		for _, Kv := range Overrides {
+			if !SameSite(First, Current) {
+				break // cookies= and a Cookie header belong to the site they were given for
+			}
 			if _, Found := Values[Kv[0]]; !Found {
 				Names = append(Names, Kv[0])
 			}
@@ -406,14 +418,14 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 			}
 			Pos := CookiePos
 			if Pos < 0 || Pos > len(HopHeaders) {
-				Pos = CookieSlot(HopHeaders)
+				Pos = CookieSlot(HopHeaders, Family)
 			}
 			HopHeaders = append(HopHeaders[:Pos], append([][2]string{{"Cookie", strings.Join(Parts, "; ")}}, HopHeaders[Pos:]...)...)
 		}
 
-		Raw := &RawRequest{Method: Method, Url: Current.String(), Headers: HopHeaders,
-			Order: BuildOrder(R.HeaderOrder, HopHeaders), Body: Body}
-		if R.HostOverride != "" && Current.Host == FirstHost {
+		Order := PlaceTransportHeaders(BuildOrder(R.HeaderOrder, HopHeaders), len(BuildOrder(R.HeaderOrder, nil)), Family)
+		Raw := &RawRequest{Method: Method, Url: Current.String(), Headers: HopHeaders, Order: Order, Body: Body}
+		if R.HostOverride != "" && Current.Host == First.Host {
 			Raw.Host = R.HostOverride
 		}
 
@@ -459,8 +471,11 @@ func (S *Session) Do(R *ReqSpec, Body []byte) (*RespSpec, error) {
 		if Next.Fragment == "" && Current.Fragment != "" {
 			Next.Fragment = Current.Fragment
 		}
+		if Family == "chrome" && len(R.HeaderOrder) == 0 {
+			Headers = MoveClientHints(Headers)
+		}
 		if AutoReferer {
-			Headers = SetReferer(Headers, RefererFor(Current, Next))
+			Headers = SetReferer(Headers, RefererFor(Current, Next), Family)
 			if CookiePos >= 0 && CookiePos < len(Headers) && strings.EqualFold(Headers[CookiePos][0], "referer") {
 				CookiePos++
 			}

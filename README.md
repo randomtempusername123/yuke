@@ -75,14 +75,14 @@ with yuke.session(profile="Chrome", timeout=20) as s:   # identical
 | `timeout` | `30.0` | Seconds for the whole request incl. redirects; `None` = none |
 | `follow_redirects` | `True` | Follow 3xx |
 | `max_redirects` | `30` | Limit; exceeding it raises `TooManyRedirects` |
-| `redirect_referer` | `True` | Send `Referer` on redirects like a browser: full URL within a site, origin only across sites |
+| `redirect_referer` | `False` | `True`: send the previous address as `Referer` on redirects (full URL within a site, origin only across sites). Chrome does not, but a few sites let such requests through more easily. A `referer` you pass yourself is kept on every redirect, like in Chrome |
 | `retry` | `0` | Extra attempts after `Timeout`, `ConnectionError`, `ProxyError` or `TLSError` — see [Retries](#retries) |
 | `proxy` | — | One proxy URL: `scheme://[user:pass@]host:port`, scheme `http`, `https`, `socks5` or `socks5h` |
 | `verify` | `True` | Verify TLS certificates |
 | `certificate_pinning` | — | `{host: [base64 SPKI sha256]}`; `*.host` covers subdomains |
 | `http_version` | `"auto"` | `"auto"`, `"1.1"`, `"2"`, `"3"` — see [HTTP versions](#http-versions) |
 | `force_http1` / `disable_http3` / `with_protocol_racing` | `False` | Same as `http_version="1.1"` / `"2"` / `"3"` |
-| `random_tls_extension_order` | `True` | Shuffle TLS extensions per connection, as Chrome does |
+| `random_tls_extension_order` | `None` | Shuffle TLS extensions per connection. `None` = as the profile's browser does: Chromium 110+ shuffles, all others keep one order |
 | `pseudo_header_order` | profile | HTTP/2 pseudo header order, `"m,a,s,p"` |
 | `server_name_overwrite` | — | SNI to send instead of the URL host |
 | `local_address` | — | Local IP (or `IP:port`) to connect from |
@@ -190,11 +190,11 @@ Lower-case spellings work the same: `yuke.session(profile="chrome")`, `s.profile
 
 `Profile=` takes any name from the table below; your IDE completes it inside the quotes. Lower-case
 names work too (`Profile="chrome_154"`), and every name also exists as a constant if you prefer
-(`yuke.Profile.Chrome == "chrome_154"`).
+(`yuke.Profile.Chrome == "chrome_158"`).
 
 | Always the newest | Fixed versions |
 |---|---|
-| `"Chrome"`, `"ChromePsk"` | `"Chrome103"` … `"Chrome154"`, `"Chrome154Psk"`, `"Chrome116PskPq"` |
+| `"Chrome"`, `"ChromePsk"` | `"Chrome103"` … `"Chrome158"`, `"Chrome158Psk"`, `"Chrome116PskPq"` |
 | `"Firefox"` | `"Firefox102"` … `"Firefox148"`, `"Firefox147Psk"` |
 | `"Safari"`, `"SafariIos"`, `"SafariIpad"` | `"Safari15_6_1"`, `"Safari27_2"`, `"SafariIos15_5"` … `"SafariIos26_0"`, `"SafariIpad15_6"` |
 | `"Brave"`, `"Opera"`, `"OkHttp"` | `"Brave146"`, `"Opera89"` … `"Opera91"`, `"OkHttp4Android7"` … `"OkHttp4Android13"` |
@@ -204,7 +204,7 @@ names work too (`Profile="chrome_154"`), and every name also exists as a constan
 your fingerprint must not change between yuke releases.
 
 ```python
-yuke.find("chrome_15")     # ['chrome_150', 'chrome_150_PSK', 'chrome_152', 'chrome_152_PSK', 'chrome_154', 'chrome_154_PSK']
+yuke.find("chrome_15")     # ['chrome_150', 'chrome_150_PSK', 'chrome_152', 'chrome_152_PSK', 'chrome_154', 'chrome_154_PSK', 'chrome_158', 'chrome_158_PSK']
 yuke.ALL_IDENTIFIERS       # all 86 names
 yuke.default_headers("chrome_154")              # the profile's headers, in order
 yuke.profile_pseudo_header_order("firefox_148") # [':method', ':path', ':authority', ':scheme']
@@ -214,7 +214,7 @@ A typo never silently falls back to another browser:
 
 ```text
 SessionConfigurationError: unknown Profile 'Chrom154'; did you mean: 'chrome_154', 'chrome_152', 'chrome_150'?;
-  newest built-in profiles: Profile="Chrome" ('chrome_154', default), ...
+  newest built-in profiles: Profile="Chrome" ('chrome_158', default), ...
 ```
 
 <details>
@@ -282,8 +282,9 @@ s.http_version = 3                         # also 1/"h1", 2/"h2", "h3", "quic", 
 | `"2"` | `h3` removed from ALPN / ALPS | unchanged for most profiles; `chrome_133*` changes (warning) |
 | `"3"` | Chrome-style racing: QUIC first, HTTP/2 after 300 ms, winner cached per host | TLS as in the profile |
 
-HTTP/3 needs a `socks5://` proxy (an HTTP proxy would leak your IP over UDP — rejected up front). Browser-exact
-HTTP/3 settings exist for `chrome_144*`, `firefox_147*` and `firefox_148`; other profiles warn.
+HTTP/3 needs a `socks5://` proxy (an HTTP proxy would leak your IP over UDP — rejected up front). The QUIC
+ClientHello, transport parameters and HTTP/3 settings are the browser's for Chrome and Brave 144+, `firefox_147*` and
+`firefox_148`; other profiles warn.
 
 Each transport configuration (version, proxy, profile, TLS options) gets its own pooled client, up to 8 per
 session, so parallel requests with different settings never share a connection.
@@ -293,7 +294,7 @@ session, so parallel requests with different settings never share a connection.
 ## Custom fingerprints
 
 Build a client from a JA3 string instead of a profile. Everything JA3 cannot express is filled with
-**Chrome 154** values, and GREASE is restored automatically for Chromium JA3 strings printed without it — a
+**Chrome 158** values, and GREASE is restored automatically for Chromium JA3 strings printed without it — a
 bare Chrome JA3 produces the same JA4 and peetprint as the profile.
 
 ```python
@@ -388,7 +389,8 @@ loaded from a browser export come back unchanged. A cookie set by a server with 
 last digits, like in a browser export. (Before 0.4.0 every cookie of one response shared one timestamp and
 was written with nanosecond digits.)
 
-Cookies survive profile, proxy and HTTP version changes. `s.get(url, cookies={...})` overrides jar cookies for one request.
+Cookies survive profile, proxy and HTTP version changes. `s.get(url, cookies={...})` overrides jar cookies for one request;
+on redirects they stay within the same site (`example.com`, `www.example.com`) and never go to another one.
 
 ---
 

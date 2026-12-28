@@ -122,6 +122,11 @@ def encode_multipart(
     return bytes(Out), f"multipart/form-data; boundary={Boundary}"
 
 
+def EncodeForm(Items: Iterable[Tuple[str, str]]) -> bytes:
+    """``application/x-www-form-urlencoded`` as browsers serialize forms: ``*`` stays, ``~`` becomes ``%7E``."""
+    return urlencode(list(Items), safe="*").replace("~", "%7E").encode("ascii")
+
+
 def EncodeBody(Data: DataType = None, Json: Any = None, Files: FilesType = None) -> Tuple[bytes, Optional[str]]:
     if Files:
         Fields = [] if Data is None or isinstance(Data, (str, bytes)) else Pairs(Data)
@@ -136,4 +141,4 @@ def EncodeBody(Data: DataType = None, Json: Any = None, Files: FilesType = None)
         return Data.encode("utf-8"), None
     if hasattr(Data, "read"):
         return Data.read(), None
-    return urlencode(Expand(Pairs(Data))).encode("ascii"), "application/x-www-form-urlencoded"
+    return EncodeForm(Expand(Pairs(Data))), "application/x-www-form-urlencoded"

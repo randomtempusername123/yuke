@@ -9,6 +9,20 @@ const GreaseValue = "2570"
 
 func IsGrease(V uint64) bool { return V&0x0f0f == 0x0a0a && V>>8 == V&0xff }
 
+// IsChromeJa3 recognizes Chromium by extensions only it sends (ALPS, trust anchors).
+func IsChromeJa3(Ja3 string) bool {
+	Fields := strings.Split(strings.TrimSpace(Ja3), ",")
+	if len(Fields) != 5 {
+		return false
+	}
+	for _, Ext := range strings.Split(Fields[2], "-") {
+		if Ext == "17513" || Ext == "17613" || Ext == "51764" {
+			return true
+		}
+	}
+	return false
+}
+
 // FixupJa3 normalizes GREASE values to the placeholder. When Restore is set
 // and a Chromium JA3 (ALPS or trust anchors present) carries no GREASE, it is
 // put back where Chrome sends it: first cipher, first and last extension,
@@ -35,13 +49,7 @@ func FixupJa3(Ja3 string, Restore bool) (string, []string, error) {
 			Lists[I] = append(Lists[I], Item)
 		}
 	}
-	Chromium := false
-	for _, Ext := range Lists[2] {
-		if Ext == "17513" || Ext == "17613" || Ext == "51764" {
-			Chromium = true
-		}
-	}
-	if Restore && !HasGrease && Chromium {
+	if Restore && !HasGrease && IsChromeJa3(Ja3) {
 		Lists[1] = append([]string{GreaseValue}, Lists[1]...)
 		Lists[2] = append(append([]string{GreaseValue}, Lists[2]...), GreaseValue)
 		Lists[3] = append([]string{GreaseValue}, Lists[3]...)

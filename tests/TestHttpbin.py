@@ -21,7 +21,7 @@ def TestGetUsesProfileHeaders(Httpbin):
         R = S.get(f"{Httpbin}/get", params={"q": "hello world"})
     Data = R.json()
     assert R.ok and Data["args"] == {"q": "hello world"}
-    assert "Chrome/154" in Data["headers"]["User-Agent"]
+    assert "Chrome/158" in Data["headers"]["User-Agent"]
     assert Data["headers"]["Sec-Fetch-Mode"] == "navigate"
 
 
@@ -156,10 +156,10 @@ def TestRedirectReferer(Httpbin):
     from urllib.parse import quote
 
     Start = f"{Httpbin}/redirect-to?url={quote('/headers')}"
-    with yuke.Session() as S:
+    with yuke.Session(redirect_referer=True) as S:
         assert S.get(Start).json()["headers"]["Referer"] == Start
         assert "Referer" not in S.get(f"{Httpbin}/headers").json()["headers"]
         Own = S.get(Start, headers={"referer": "https://example.com/"}).json()["headers"]
         assert Own["Referer"] == "https://example.com/"
-    with yuke.Session(redirect_referer=False) as S:
+    with yuke.Session() as S:
         assert "Referer" not in S.get(Start).json()["headers"]

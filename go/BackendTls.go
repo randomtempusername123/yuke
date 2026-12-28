@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"io"
+	"net"
 	"net/url"
 	"sort"
 	"strings"
@@ -14,6 +16,8 @@ import (
 	"github.com/andybalholm/brotli"
 	http "github.com/bogdanfinn/fhttp"
 	"github.com/bogdanfinn/fhttp/http2"
+	"github.com/bogdanfinn/fhttp/httptrace"
+	quic "github.com/bogdanfinn/quic-go-utls"
 	TlsClient "github.com/bogdanfinn/tls-client"
 	"github.com/bogdanfinn/tls-client/profiles"
 	"github.com/bogdanfinn/tls-client/trust_anchors"
@@ -58,8 +62,10 @@ func ProfileInfos() []ProfileInfo {
 }
 
 func DefaultProfileName() string {
-	if _, Found := profiles.MappedTLSClients["chrome_154"]; Found {
-		return "chrome_154"
+	for _, Name := range []string{"chrome_158", "chrome_154"} {
+		if _, Found := profiles.MappedTLSClients[Name]; Found {
+			return Name
+		}
 	}
 	Want := profiles.DefaultClientProfile.GetClientHelloStr()
 	var Names []string
@@ -77,7 +83,7 @@ func DefaultProfileName() string {
 
 // ChromeBase fills everything a custom JA3 client leaves unset.
 func ChromeBase() profiles.ClientProfile {
-	for _, Name := range []string{"chrome_154", "chrome_152", "chrome_150"} {
+	for _, Name := range []string{"chrome_158", "chrome_154", "chrome_152"} {
 		if P, Found := profiles.MappedTLSClients[Name]; Found {
 			return P
 		}
@@ -156,7 +162,11 @@ func (NoopJar) SetCookies(*url.URL, []*http.Cookie) {}
 func (NoopJar) Cookies(*url.URL) []*http.Cookie     { return nil }
 
 type TlsTransport struct {
-	Client TlsClient.HttpClient
+	Client  TlsClient.HttpClient
+	Family  string
+	Proxied bool
+	Racing  bool
+	Hello   quic.ClientHelloFunc
 }
 
 func NewTransport(Cfg TransportConfig) (Transport, error) {
@@ -184,6 +194,17 @@ func NewTransport(Cfg TransportConfig) (Transport, error) {
 				Cfg.Profile, Profile.GetPseudoHeaderOrder(), Cfg.PseudoHeaderOrder)
 		}
 	}
+	Family, _ := ProfileBrowser(Cfg.Profile)
+	Shuffled := ShufflesExtensions(Cfg.Profile)
+	if Cfg.Custom != nil {
+		Family, Shuffled = "chrome", IsChromeJa3(Cfg.Custom.Ja3)
+	}
+	QuicShuffled := Shuffled || Family == "firefox"
+	if Cfg.RandomTlsExtensionOrder != nil {
+		Shuffled = *Cfg.RandomTlsExtensionOrder
+		QuicShuffled = Shuffled
+	}
+	Hello := QuicHello(Profile, Family, QuicShuffled)
 	Profile = WithAlpnMode(Profile, Cfg.HttpVersion)
 
 	Options := []TlsClient.HttpClientOption{
@@ -192,6 +213,9 @@ func NewTransport(Cfg TransportConfig) (Transport, error) {
 		TlsClient.WithCookieJar(NoopJar{}),
 		TlsClient.WithNotFollowRedirects(),
 		TlsClient.WithCatchPanics(),
+		// Bodies are decoded here: the engine fails when a server declares an
+		// encoding it did not apply.
+		TlsClient.WithTransportOptions(&TlsClient.TransportOptions{DisableCompression: true}),
 	}
 	switch Cfg.HttpVersion {
 	case "", "auto":
@@ -210,7 +234,7 @@ func NewTransport(Cfg TransportConfig) (Transport, error) {
 	if Cfg.InsecureSkipVerify {
 		Options = append(Options, TlsClient.WithInsecureSkipVerify())
 	}
-	if Cfg.RandomTlsExtensionOrder {
+	if Shuffled {
 		Options = append(Options, TlsClient.WithRandomTLSExtensionOrder())
 	}
 	if Cfg.DisableIPv6 {
@@ -243,10 +267,37 @@ func NewTransport(Cfg TransportConfig) (Transport, error) {
 	if Client == nil {
 		return nil, NewErr("config", "the TLS engine returned no client")
 	}
-	return &TlsTransport{Client: Client}, nil
+	return &TlsTransport{Client: Client, Family: Family, Proxied: Cfg.Proxy != "", Racing: Cfg.HttpVersion == "3", Hello: Hello}, nil
+}
+
+// Http1Headers drops what the browser sends over HTTP/2 only, once the connection
+// turned out to be HTTP/1.1. Values the caller changed stay.
+func (T *TlsTransport) Http1Headers(Header http.Header) func(httptrace.GotConnInfo) {
+	return func(Info httptrace.GotConnInfo) {
+		if C, Is := Info.Conn.(interface{ ConnectionState() tls.ConnectionState }); Is && C.ConnectionState().NegotiatedProtocol == "h2" {
+			return
+		}
+		if V := Header["Priority"]; T.Family == "chrome" && len(V) == 1 && V[0] == "u=0, i" {
+			delete(Header, "Priority")
+		}
+		if V := Header["TE"]; T.Family == "firefox" && len(V) == 1 && V[0] == "trailers" {
+			delete(Header, "TE")
+		}
+	}
 }
 
 func (T *TlsTransport) RoundTrip(Ctx context.Context, R *RawRequest) (*RawResponse, error) {
+	if T.Hello != nil {
+		Ctx = context.WithValue(Ctx, quic.ClientHelloContextKey, T.Hello)
+		Ctx = context.WithValue(Ctx, quic.ConfigContextKey, QuicConfig(T.Family))
+		if T.Family == "chrome" {
+			Ctx = context.WithValue(Ctx, quic.InitialIDLenContextKey, 8)
+		}
+	}
+	Header := http.Header{"Connection": {"keep-alive"}}
+	if !T.Racing { // while racing, two connections read the headers at once
+		Ctx = httptrace.WithClientTrace(Ctx, &httptrace.ClientTrace{GotConn: T.Http1Headers(Header)})
+	}
 	var Body io.Reader
 	if len(R.Body) > 0 {
 		Body = bytes.NewReader(R.Body)
@@ -255,13 +306,21 @@ func (T *TlsTransport) RoundTrip(Ctx context.Context, R *RawRequest) (*RawRespon
 	if Err != nil {
 		return nil, NewErr("invalid_argument", "%v", Err)
 	}
-	Req.Header = http.Header{}
+	Req.Header = Header
+	Spelled := map[string]string{}
 	for _, Kv := range R.Headers {
 		if strings.EqualFold(Kv[0], "host") {
 			Req.Host = Kv[1]
 			continue
 		}
-		Req.Header.Add(Kv[0], Kv[1])
+		Lower := strings.ToLower(Kv[0])
+		Name, Seen := Spelled[Lower]
+		if !Seen {
+			Name = WireName(Kv[0])
+			Spelled[Lower] = Name
+			delete(Header, Name)
+		}
+		Header[Name] = append(Header[Name], Kv[1])
 	}
 	if R.Host != "" {
 		Req.Host = R.Host
@@ -272,6 +331,10 @@ func (T *TlsTransport) RoundTrip(Ctx context.Context, R *RawRequest) (*RawRespon
 
 	Resp, Err := T.Client.Do(Req)
 	if Err != nil {
+		var Dial *net.OpError
+		if T.Proxied && Ctx.Err() == nil && errors.As(Err, &Dial) && Dial.Op == "dial" {
+			return nil, NewErr("proxy", "cannot connect to the proxy: %v", Err)
+		}
 		return nil, Err
 	}
 	defer Resp.Body.Close()

@@ -45,7 +45,7 @@ def TestDefaultProfile(Peet):
     assert Data["tls"]["ja4"].startswith("t13d")
     assert Pseudo(Data) == "m,a,s,p"
     Sent = [Name for Name in SentHeaders(Data) if not Name.startswith(":") and Name != "cookie"]
-    assert Sent == [Name for Name, _ in yuke.default_headers("chrome_154")]
+    assert Sent == [Name for Name, _ in yuke.default_headers("Chrome")]
 
 
 def TestCallerOrderWins(Peet):

@@ -54,13 +54,13 @@ Defaults: Dict[str, Any] = {
     "timeout": 30.0,
     "follow_redirects": True,
     "max_redirects": 30,
-    "redirect_referer": True,
+    "redirect_referer": False,
     "retry": 0,
     "proxy": None,
     "verify": True,
     "certificate_pinning": None,
     "http_version": "auto",
-    "random_tls_extension_order": True,
+    "random_tls_extension_order": None,
     "disable_ipv6": False,
     "disable_ipv4": False,
     "disable_session_tickets": False,
@@ -140,9 +140,8 @@ def CheckTransport(Version: str, Proxy: Optional[str], Identifier: Optional[str]
         )
     if Version == "3" and (Custom or Identifier not in PROFILES_WITH_HTTP3_SETTINGS):
         warnings.warn(
-            f"{Identifier or 'custom ja3'} has no browser HTTP/3 settings: TLS matches the profile, "
-            "QUIC/h3 parameters are the library defaults "
-            f"(browser-exact h3: {', '.join(sorted(PROFILES_WITH_HTTP3_SETTINGS))})",
+            f"{Identifier or 'custom ja3'} has no captured HTTP/3 fingerprint: over HTTP/3 it does not look like that browser "
+            f"(profiles with one: {', '.join(sorted(PROFILES_WITH_HTTP3_SETTINGS))})",
             stacklevel=4,
         )
 

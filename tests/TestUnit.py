@@ -100,6 +100,9 @@ def TestDefaultHeadersPerProfile():
     Chrome = dict(yuke.default_headers("chrome_154"))
     assert Chrome["user-agent"].endswith("Chrome/154.0.0.0 Safari/537.36")
     assert '"Google Chrome";v="154"' in Chrome["sec-ch-ua"] and Chrome["priority"] == "u=0, i"
+    Chrome = dict(yuke.default_headers("chrome_158"))  # live capture of Chrome 158 on Windows
+    assert Chrome["sec-ch-ua"] == '"Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"'
+    assert "image/jxl,image/avif" in Chrome["accept"]
     assert dict(yuke.default_headers("chrome_120"))["sec-ch-ua"] == '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"'
     assert dict(yuke.default_headers("chrome_131"))["sec-ch-ua"] == '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"'
     Firefox = yuke.default_headers("firefox_148")
@@ -126,21 +129,22 @@ def TestExplicitParameters(Cls):
     Init = inspect.signature(Cls.__init__).parameters
     assert "client_identifier" not in Init and "proxies" not in Init
     assert list(Init)[1] == "Profile" and Init["retry"].default == 0
-    assert Init["redirect_referer"].default is True
+    assert Init["redirect_referer"].default is False
     assert {"Profile", "random_tls_extension_order", "force_http1", "disable_http3",
             "with_protocol_racing", "local_address", "ja3_string", "priority_frames"} <= set(Init)
-    assert Init["random_tls_extension_order"].default is True
+    assert Init["random_tls_extension_order"].default is None
 
 
 def TestProfilesTyping():
     Names = typing.get_args(yuke.ClientIdentifiers)
     assert len(Names) == len(yuke.ALL_IDENTIFIERS) >= 86
-    assert yuke.Profile.Chrome154 == "chrome_154" == yuke.Profile.Chrome == yuke.Profile.Default
+    assert yuke.Profile.Chrome158 == "chrome_158" == yuke.Profile.Chrome == yuke.Profile.Default
     assert yuke.Profile.Firefox == "firefox_148" and yuke.Profile.SafariIos == "safari_ios_26_0"
     assert yuke.Profile.Safari15_6_1 == "safari_15_6_1" and yuke.Profile.OkHttp4Android13 == "okhttp4_android_13"
     Constants = [Value for Key, Value in vars(yuke.Profile).items() if Key[:1].isupper()]
     assert set(Constants) == set(Names)
-    assert yuke.find("chrome_15") == ["chrome_150", "chrome_150_PSK", "chrome_152", "chrome_152_PSK", "chrome_154", "chrome_154_PSK"]
+    assert yuke.find("chrome_15") == ["chrome_150", "chrome_150_PSK", "chrome_152", "chrome_152_PSK", "chrome_154", "chrome_154_PSK",
+                                     "chrome_158", "chrome_158_PSK"]
     assert all("safari_ios" in N for N in yuke.find("safari_ios"))
 
 
@@ -174,7 +178,7 @@ def TestInvalidOptions(Kwargs, Message):
 @RequiresNative
 def TestSessionDefaultsAndReconfigure():
     with yuke.Session() as S:
-        assert S.Profile == yuke.Profile.Default and S.random_tls_extension_order and S.retry == 0
+        assert S.Profile == yuke.Profile.Default and S.random_tls_extension_order is None and S.retry == 0
         assert S.pseudo_header_order == [":method", ":authority", ":scheme", ":path"]
         assert list(S.headers)[0] == "sec-ch-ua"
         S.headers.update({"accept-language": "de-DE", "user-agent": "Custom"})
@@ -194,7 +198,7 @@ def TestSessionDefaultsAndReconfigure():
             S.http_version = 3
         assert S.with_protocol_racing
         S.http_version = "auto"
-        S.Profile = "Chrome"
+        S.Profile = "Safari"
         with pytest.warns(UserWarning, match="HTTP/3"):
             S.http_version = "h3"
         with pytest.raises(yuke.SessionConfigurationError):
@@ -407,3 +411,16 @@ def TestProfileHeadersMatchCaptures():
     Ipad = dict(yuke.default_headers("safari_ipad_15_6"))["user-agent"]
     assert "Macintosh" in Ipad and "Mobile" not in Ipad
     assert "iPhone OS 18_6" in dict(yuke.default_headers("safari_ios_26_0"))["user-agent"]
+
+
+def TestFormEncodedLikeBrowsers():
+    assert EncodeBody({"a": "~*-._ '()!"})[0] == b"a=%7E*-._+%27%28%29%21"
+
+
+@RequiresNative
+def TestContentTypePlace():
+    for Profile, Before, After in (("Chrome", "upgrade-insecure-requests", "user-agent"), ("Firefox", "accept-encoding", "upgrade-insecure-requests")):
+        with yuke.Session(Profile=Profile) as S:
+            Names = [K.lower() for K, _ in S.build_payload("POST", "https://example.com/", data={"a": 1})["headers"]]
+        Index = Names.index("content-type")
+        assert (Names[Index - 1], Names[Index + 1]) == (Before, After)

@@ -3,7 +3,7 @@
 Pick a profile by name: ``Session(Profile="Chrome")`` is always the newest
 Chrome of this build, ``Session(Profile="Chrome154")`` a fixed version. Your
 IDE completes the names (``ProfileNames``). The same names are constants on
-``Profile`` (``Profile.Chrome == "chrome_154"``), and the internal names
+``Profile`` (``Profile.Chrome == "chrome_158"``), and the internal names
 (``ClientIdentifiers``, e.g. ``"chrome_154"``) are accepted too.
 """
 
@@ -48,6 +48,8 @@ ClientIdentifiers = Literal[
     "chrome_152_PSK",
     "chrome_154",
     "chrome_154_PSK",
+    "chrome_158",
+    "chrome_158_PSK",
     "cloudscraper",
     "confirmed_android",
     "confirmed_ios",
@@ -138,6 +140,8 @@ ALL_IDENTIFIERS: Tuple[str, ...] = (
     "chrome_152_PSK",
     "chrome_154",
     "chrome_154_PSK",
+    "chrome_158",
+    "chrome_158_PSK",
     "cloudscraper",
     "confirmed_android",
     "confirmed_ios",
@@ -198,9 +202,11 @@ PROFILES_WITH_H3_ALPN: FrozenSet[str] = frozenset({"chrome_133", "chrome_133_PSK
 """Profiles whose ClientHello advertises h3 in ALPN; ``http_version="2"`` changes their fingerprint."""
 
 PROFILES_WITH_HTTP3_SETTINGS: FrozenSet[str] = frozenset(
-    {"chrome_144", "chrome_144_PSK", "firefox_147", "firefox_147_PSK", "firefox_148"}
+    Name for Name in ALL_IDENTIFIERS
+    if Name.split("_")[0] in ("chrome", "brave") and int(Name.split("_")[1]) >= 144
+    or Name.startswith(("firefox_147", "firefox_148"))
 )
-"""Profiles with browser-exact HTTP/3 SETTINGS, pseudo header order and GREASE frames."""
+"""Profiles with the browser's QUIC ClientHello, transport parameters and HTTP/3 SETTINGS."""
 
 
 class Profile:
@@ -210,10 +216,10 @@ class Profile:
     >>> Profile.Firefox148               # "firefox_148"
     """
 
-    Chrome: ClientIdentifiers = "chrome_154"
-    """newest Chrome: chrome_154"""
-    ChromePsk: ClientIdentifiers = "chrome_154_PSK"
-    """newest Chrome with session resumption: chrome_154_PSK"""
+    Chrome: ClientIdentifiers = "chrome_158"
+    """newest Chrome: chrome_158"""
+    ChromePsk: ClientIdentifiers = "chrome_158_PSK"
+    """newest Chrome with session resumption: chrome_158_PSK"""
     Brave: ClientIdentifiers = "brave_146"
     """newest Brave: brave_146"""
     Firefox: ClientIdentifiers = "firefox_148"
@@ -263,6 +269,8 @@ class Profile:
     Chrome152Psk: ClientIdentifiers = "chrome_152_PSK"
     Chrome154: ClientIdentifiers = "chrome_154"
     Chrome154Psk: ClientIdentifiers = "chrome_154_PSK"
+    Chrome158: ClientIdentifiers = "chrome_158"
+    Chrome158Psk: ClientIdentifiers = "chrome_158_PSK"
     Cloudscraper: ClientIdentifiers = "cloudscraper"
     ConfirmedAndroid: ClientIdentifiers = "confirmed_android"
     ConfirmedIos: ClientIdentifiers = "confirmed_ios"
@@ -364,6 +372,8 @@ ProfileNames = Literal[
     "Chrome152Psk",
     "Chrome154",
     "Chrome154Psk",
+    "Chrome158",
+    "Chrome158Psk",
     "Cloudscraper",
     "ConfirmedAndroid",
     "ConfirmedIos",
